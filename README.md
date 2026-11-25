@@ -14,7 +14,14 @@ una PC local se conecta a la lectora, concentra los datos y los expone por HTTP/
                                          └─────────────────────────────┘
 ```
 
-## Requisitos
+## Raspberry Pi / Linux ARM
+
+La variante portable usa Java y un puente Python con sllurp para LLRP.
+Consulta [instalacion y prueba en Raspberry Pi](RASPBERRY_PI.md).
+Compila con `sh build.sh` y ejecuta con `sh run-pi.sh`. La validacion con
+lectora fisica sigue pendiente; la guia detalla diferencias de campos.
+
+## Requisitos (Windows)
 
 - Windows con **JDK** (probado con Temurin 21).
 - **Zebra FXSeries Host Java SDK** instalado (MSI `Zebra-RFID-FXSeries-Host-Java-SDK_V1.8.msi`).

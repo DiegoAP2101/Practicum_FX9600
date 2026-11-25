@@ -1,5 +1,8 @@
 # Clases compiladas (se regeneran con build.bat)
 out/
+out-linux/
+.venv/
+__pycache__/
 
 # CSVs grabados en cada sesion de lectura
 capturas/

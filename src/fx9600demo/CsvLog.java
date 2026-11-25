@@ -62,7 +62,7 @@ public final class CsvLog {
         try {
             out.write(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(new Date(nowMs)) + ','
                     + r.epc + ',' + r.state + ',' + r.antennaId + ',' + r.reads + ',' + r.peakRssi + ','
-                    + Math.round(r.phaseDeg * 100.0) / 100.0 + ',' + r.channelIndex + ','
+                    + (Double.isFinite(r.phaseDeg) ? Double.toString(Math.round(r.phaseDeg * 100.0) / 100.0) : "") + ',' + r.channelIndex + ','
                     + r.pcHex + ',' + r.crcHex + ',' + r.xpcW1Hex + ',' + r.xpcW2Hex + ','
                     + r.readerFirstSeenUtc + ',' + r.readerLastSeenUtc);
             out.newLine();

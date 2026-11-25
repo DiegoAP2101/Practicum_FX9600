@@ -13,6 +13,10 @@ import java.util.Properties;
 public final class AppConfig {
 
     public final String readerIp;
+    public final String readerBackend;
+    public final String bridgePython;
+    public final String readerAntennas;
+    public final String readerPowerDbm;
     public final int readerPort;
     public final int readerTimeoutMs;
     public final int reconnectSeconds;
@@ -25,6 +29,13 @@ public final class AppConfig {
     public final int simReadsPerSecond;
 
     private AppConfig(Properties p, boolean forceSim) {
+        readerBackend = p.getProperty("reader.backend", "zebra").trim();
+        if (!readerBackend.equals("zebra") && !readerBackend.equals("llrp")) {
+            throw new IllegalStateException("reader.backend debe ser zebra o llrp");
+        }
+        bridgePython = p.getProperty("bridge.python", ".venv/bin/python").trim();
+        readerAntennas = p.getProperty("reader.antennas", "1").trim();
+        readerPowerDbm = p.getProperty("reader.power.dbm", "20").trim();
         this.readerIp = required(p, "reader.ip");
         this.readerPort = intProp(p, "reader.port", 1, 65535);
         this.readerTimeoutMs = intProp(p, "reader.timeout.ms", 100, 120000);

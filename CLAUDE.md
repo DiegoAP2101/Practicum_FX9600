@@ -71,7 +71,10 @@ El simulador genera ~120 lecturas/s (configurable en `config.properties`, `sim.*
 ## Convenciones
 
 - Textos de UI, logs y mensajes de error en **español**; identificadores en inglés.
-- Sin dependencias nuevas: JDK + SDK de Zebra únicamente.
+- Windows: JDK + SDK de Zebra. Raspberry: JDK 17+ y puente Python con
+  `sllurp==2.0.1` (ver `bridge/requirements.txt` y `RASPBERRY_PI.md`).
+- `Main` selecciona backend por `reader.backend`; carga Zebra por reflexion
+  para permitir compilar Linux sin el SDK. `build.sh` excluye `ZebraSource.java`.
 - Datos inmutables (`TagRecord`, `TagStore.Read`); el estado mutable está encapsulado y sincronizado.
 - Errores del SDK se traducen a mensajes legibles con `friendly(...)` y se exponen en `lastError()`.
 - Toda la configuración por red va en `config.properties` (se lee solo al arrancar).
