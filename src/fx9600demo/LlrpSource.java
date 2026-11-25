@@ -112,6 +112,39 @@ public final class LlrpSource implements TagSource {
         }
     }
 
+    private String request(String command, String prefix) throws Exception {
+        if (!connected) throw new IOException("La lectora no esta conectada");
+        try {
+            send(command);
+            String reply = replies.poll(cfg.readerTimeoutMs, TimeUnit.MILLISECONDS);
+            if (reply == null || !reply.startsWith(prefix)) {
+                throw new IOException(reply == null ? "Tiempo agotado esperando " + prefix : reply);
+            }
+            return reply.substring(prefix.length());
+        } catch (Exception e) { fail(e); throw e; }
+    }
+
+    private static int[] numbers(String reply) {
+        return java.util.Arrays.stream(reply.split(",")).mapToInt(Integer::parseInt).toArray();
+    }
+
+    public synchronized int[] powerLevels() throws Exception {
+        return numbers(request("LEVELS", "LEVELS\t"));
+    }
+
+    public synchronized int[] antennaPowers() throws Exception {
+        return numbers(request("POWERS", "POWERS\t"));
+    }
+
+    public synchronized int setAntennaPower(int antenna, int centiDbm) throws Exception {
+        boolean enabled = java.util.Arrays.stream(cfg.readerAntennas.split(","))
+                .anyMatch(a -> a.trim().equals(Integer.toString(antenna)));
+        if (antenna < 1 || antenna > TagRecord.MAX_ANTENNA || !enabled) {
+            throw new IllegalArgumentException("Antena no habilitada en reader.antennas: " + antenna);
+        }
+        return Integer.parseInt(request("POWER\t" + antenna + "\t" + centiDbm, "POWER\t"));
+    }
+
     public boolean isConnected() { return connected; }
     public boolean isReading() { return reading; }
     public String lastError() { return error; }

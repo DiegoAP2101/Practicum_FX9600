@@ -38,16 +38,23 @@ class BridgeTests(unittest.TestCase):
             work = Path(directory)
             (work / "bridge").mkdir()
             config = (ROOT / "config.properties").read_text()
-            config += "\nbridge.python=" + sys.executable + "\nreader.timeout.ms=1500\n"
+            config += "\nbridge.python=" + sys.executable + "\nreader.timeout.ms=1500\nreader.antennas=2,6\n"
             (work / "config.properties").write_text(config)
             script = 'print("ERROR\\tConexion rechazada", flush=True)\n' if failure else '''import sys
 print("READY", flush=True)
 for command in sys.stdin:
     if command.strip() == "START":
         print("TAG\\tE2801234\\t2\\t3\\t-52\\t4\\t\\t\\t3000\\t", flush=True)
+        print("TAG\\tE2801234\\t6\\t3\\t-65\\t4\\t\\t\\t3000\\t", flush=True)
         print("STARTED", flush=True)
     elif command.strip() == "STOP":
         print("STOPPED", flush=True)
+    elif command.strip() == "LEVELS":
+        print("LEVELS\\t1000,2000,3000", flush=True)
+    elif command.strip() == "POWERS":
+        print("POWERS\\t-1,-1,2000,-1,-1,-1,2000", flush=True)
+    elif command.startswith("POWER"):
+        print("POWER\\t2000", flush=True)
     else:
         break
 '''
@@ -58,7 +65,7 @@ for command in sys.stdin:
                 import csv
                 with next((work / "capturas").glob("*.csv")).open() as f:
                     rows = list(csv.DictReader(f))
-                self.assertEqual(len(rows), 2)
+                self.assertEqual(len(rows), 4)
                 self.assertEqual(rows[0]["phase_deg"], "")
                 self.assertEqual(rows[0]["epc"], "E2801234")
 

@@ -9,6 +9,24 @@ Validado localmente: compilacion Java, decodificacion de un reporte LLRP y
 pruebas del protocolo entre Java y el puente con proceso simulado. **Pendiente:
 prueba de conexion e inventario con la Raspberry y la FX9600 fisicas.**
 
+## Rama y funciones de zonas
+
+Esta adaptacion esta integrada sobre `feat/zonas`. Conserva el mapa de zonas,
+la moda de RSSI por antena, los ajustes en el navegador y el arranque sin CSV
+(`POST /api/start?csv=0`). La clasificacion sigue ejecutandose en la pagina web.
+
+Configura `reader.antennas` con todos los puertos que tengan antenas conectadas
+(por ejemplo `1,2,3,4`); el valor inicial `1` solo permite leer desde ese puerto.
+El mapa por defecto conserva 1,3 → Zona 1; 2,4,5,7 → Zona 2; 6,8 → Zona 3.
+
+`GET /api/power` obtiene los niveles soportados por la lectora y las potencias
+seleccionadas para las antenas habilitadas en el inventario LLRP. Los puertos
+no habilitados se omiten. `POST /api/power?ant=N&dbm=X` selecciona el nivel
+soportado mas cercano. Si el inventario esta activo, lo detiene, reconstruye su
+configuracion y espera la confirmacion de reinicio. Si esta detenido, el ajuste
+se aplicara al siguiente Iniciar. Estos ajustes son de la sesion LLRP: una
+reconexion vuelve a `reader.power.dbm`; no se escriben en el archivo.
+
 ## Instalacion
 
 Desde la terminal de Raspberry Pi Connect, comprueba el sistema:

@@ -36,6 +36,43 @@ def tag_fields(tag):
             format(scalar(tag["C1G2CRC"]), "X") if "C1G2CRC" in tag else "")
 
 
+def power_entries(reader):
+    entries = reader.llrp.capabilities["RegulatoryCapabilities"]["UHFBandCapabilities"]["TransmitPowerLevelTableEntry"]
+    return sorted((int(e["TransmitPowerValue"]), int(e["Index"])) for e in entries)
+
+
+def antenna_powers(reader):
+    # -1 identifica puertos no habilitados, no una potencia fisica.
+    powers = [-1] * (max(reader.config.antennas) + 1)
+    for antenna, index in reader.config.tx_power.items():
+        powers[antenna] = round(reader.llrp.tx_power_table[index] * 100)
+    return powers
+
+
+def set_power(reader, antenna, requested, started, wait, state):
+    if antenna not in reader.config.antennas:
+        raise ValueError("Antena no habilitada")
+    applied, index = min(power_entries(reader), key=lambda item: abs(item[0] - requested))
+    was_reading = reader.llrp.state == state.STATE_INVENTORYING
+    if reader.llrp.state in (state.STATE_INVENTORYING, state.STATE_PAUSED):
+        deleted = threading.Event()
+
+        def removed(_state, success, *_):
+            if success:
+                reader.llrp.setState(state.STATE_CONNECTED)
+                deleted.set()
+
+        reader.llrp.stopPolitely(onCompletion=removed)
+        wait(deleted)
+    reader.llrp.setTxPower({antenna: index})
+    reader.llrp.getROSpec(force_new=True)
+    if was_reading:
+        started.clear()
+        reader.llrp.startInventory()
+        wait(started)
+    return applied
+
+
 def main():
     from sllurp.llrp import LLRPReaderClient, LLRPReaderConfig, LLRPReaderState as State
     host, port, antennas, power, timeout = sys.argv[1:]
@@ -109,6 +146,14 @@ def main():
                 reader.llrp.pause()
                 wait(stopped)
                 emit("STOPPED")
+            elif command == "LEVELS":
+                emit("LEVELS", ",".join(str(value) for value, _ in power_entries(reader)))
+            elif command == "POWERS":
+                emit("POWERS", ",".join(map(str, antenna_powers(reader))))
+            elif command.startswith("POWER\t"):
+                _, antenna, requested = command.split("\t")
+                applied = set_power(reader, int(antenna), int(requested), started, wait, State)
+                emit("POWER", applied)
             else:
                 raise ValueError("Comando desconocido")
     finally:
