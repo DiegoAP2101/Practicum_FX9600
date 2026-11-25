@@ -63,7 +63,7 @@ public final class TagRecord {
         Json.field(sb, "antennaId", antennaId).append(',');
         Json.field(sb, "seenCount", seenCount).append(',');
         Json.field(sb, "peakRssi", peakRssi).append(',');
-        Json.field(sb, "phaseDeg", Math.round(phaseDeg * 100.0) / 100.0).append(',');
+        Json.field(sb, "phaseDeg", Double.isFinite(phaseDeg) ? Math.round(phaseDeg * 100.0) / 100.0 : Double.NaN).append(',');
         Json.field(sb, "channelIndex", channelIndex).append(',');
         Json.field(sb, "pc", pcHex).append(',');
         Json.field(sb, "crc", crcHex).append(',');
