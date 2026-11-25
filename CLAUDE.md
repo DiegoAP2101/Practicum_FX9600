@@ -21,7 +21,7 @@ Capas de comunicación:
 | Correr con lectora | `.\run.bat` |
 | Correr sin lectora | `.\run-sim.bat` (usa `SimSource`) |
 
-No hay Maven/Gradle ni dependencias externas fuera del SDK de Zebra. `run.bat` solo compila
+No hay Maven/Gradle. Windows usa el SDK de Zebra; Linux usa el puente sllurp. `run.bat` solo compila
 si falta `out/`; **después de editar `.java` corre `build.bat`**.
 
 Requisitos: JDK 21 y el MSI *Zebra FXSeries Host Java SDK V1.8* (JAR en
@@ -30,7 +30,7 @@ Sin el SDK, `build.bat` falla porque `ZebraSource.java` importa `com.mot.rfid.ap
 
 ## Cómo verificar un cambio
 
-No hay tests automatizados. Prueba con el simulador:
+Las pruebas de Linux estan en `tests/` (comandos en `RASPBERRY_PI.md`). En Windows prueba con el simulador:
 
 ```powershell
 .\build.bat
@@ -53,6 +53,23 @@ El simulador genera ~120 lecturas/s (configurable en `config.properties`, `sim.*
 - `WebServer` — `com.sun.net.httpserver` del JDK; sirve `web/index.html` y la API; lleva el cronómetro.
 - `Json` — serializador JSON mínimo hecho a mano.
 - `web/index.html` — HTML/CSS/JS vanilla, sin CDNs ni frameworks.
+
+## Zonas (esta copia)
+
+- `TagRecord` guarda por antena (1..8) las últimas 20 lecturas de RSSI (se descartan si la antena
+  no ve el tag en 2 s); en JSON `antennas:[{id,rssi,samples,lastSeenMs}]` con `rssi` = moda (empate → el más alto).
+- La clasificación se hace en `web/index.html` (`classify`): antenas vistas dentro de la ventana
+  y con RSSI ≥ mínimo de esa antena; gana la de mayor RSSI. Sin histéresis.
+- Mapa por defecto (plano): 1,3 → Zona 1 · 2,4,5,7 → Zona 2 · 6,8 → Zona 3. Zona, RSSI mínimo
+  y ventana se editan en la página y se guardan en `localStorage` del navegador.
+- El simulador usa 8 antenas y 30% de lecturas por la antena vecina (−8 dB) para probar el desempate.
+- Potencia TX por antena: `GET /api/power`, `POST /api/power?ant=N&dbm=X`. Se ajusta al nivel más
+  cercano de `ReaderCapabilities.getTransmitPowerLevelValues()` (centésimas de dBm) vía
+  `Config.Antennas.setAntennaRfConfig`. Si está leyendo, detiene y reanuda el inventario.
+  En LLRP, el puente consulta capacidades y configura la potencia del inventario;
+  si esta detenido, la aplica al siguiente Iniciar. Solo expone antenas habilitadas.
+  Los cambios de potencia LLRP se restablecen al reconectar.
+  Vive en la lectora, no en el navegador. En el simulador, −1 dB de potencia = −1 dB de RSSI.
 
 ## Convenciones
 
