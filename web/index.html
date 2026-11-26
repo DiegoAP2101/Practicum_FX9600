@@ -290,6 +290,27 @@
     color: var(--zc);
   }
   .unzoned { margin-top: 10px; color: var(--ink-soft); font-size: 12.5px; }
+  .search {
+    margin-top: 16px;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .search label { font-weight: 600; font-size: 13px; }
+  .search input {
+    font: inherit;
+    font-family: var(--mono);
+    flex: 1 1 320px;
+    max-width: 460px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .search.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #searchInfo { color: var(--ink-soft); font-size: 12.5px; }
 
   footer {
     margin-top: 14px;
@@ -352,6 +373,12 @@
       El RSSI de cada antena es la moda de sus últimas 20 lecturas del tag. Si varias zonas ven el tag, gana la de mejor RSSI. *Mejor RSSI (moda) entre los tags que esa antena ve en la ventana.
       <button id="btnReset" type="button" style="margin-left:10px;padding:4px 12px">Restaurar valores</button>
     </div>
+  </div>
+
+  <div class="panel search">
+    <label for="epcSearch">Buscar tag</label>
+    <input type="search" id="epcSearch" placeholder="EPC completo o parte, p. ej. 0DAA" autocomplete="off" spellcheck="false">
+    <span id="searchInfo"></span>
   </div>
 
   <div class="section-title">Tags por zona</div>
@@ -426,7 +453,10 @@
     chkCsv: document.getElementById("chkCsv"),
     csvRec: document.getElementById("csvRec"),
     windowSec: document.getElementById("windowSec"),
-    unzoned: document.getElementById("unzoned")
+    unzoned: document.getElementById("unzoned"),
+    search: document.getElementById("epcSearch"),
+    searchPanel: document.querySelector(".panel.search"),
+    searchInfo: document.getElementById("searchInfo")
   };
 
   // ---- Zonas ----
@@ -682,14 +712,20 @@
     els.reads.textContent = fmtInt(st.totalReads);
     els.rate.textContent = fmtInt(updateRate(st));
 
+    // filtro de busqueda por EPC (solo afecta lo que se muestra; los contadores son globales)
+    var q = els.search.value.replace(/\s+/g, "").toUpperCase();
+    var tags = q ? data.tags.filter(function (t) { return t.epc.toUpperCase().indexOf(q) !== -1; }) : data.tags;
+    els.searchPanel.classList.toggle("active", !!q);
+    els.searchInfo.textContent = q ? "Mostrando " + tags.length + " de " + data.tags.length + " tags" : "";
+
     // zonas (reloj del servidor, el mismo de lastSeenMs)
-    renderZones(data.tags, st.serverTimeMs);
+    renderZones(tags, st.serverTimeMs);
 
     // tabla
     var now = Date.now();
     var html = "";
-    for (var i = 0; i < data.tags.length; i++) {
-      var t = data.tags[i];
+    for (var i = 0; i < tags.length; i++) {
+      var t = tags[i];
       var fresh = (now - t.lastSeenMs) < FRESH_MS;
       html += '<tr class="' + (fresh ? "fresh" : "") + '">'
         + '<td class="epc">' + esc(t.epc) + "</td>"
@@ -714,7 +750,10 @@
         + "</tr>";
     }
     els.rows.innerHTML = html;
-    els.empty.style.display = data.tags.length ? "none" : "";
+    els.empty.style.display = tags.length ? "none" : "";
+    els.empty.innerHTML = data.tags.length
+      ? "Ningún tag coincide con <b>" + esc(els.search.value) + "</b>."
+      : "Sin lecturas todavía. Presiona <b>▶ Iniciar</b> para comenzar el inventario.";
   }
 
   function renderClock() {
@@ -761,6 +800,7 @@
   els.btnStop.addEventListener("click", function () { action("stop"); });
   els.btnClear.addEventListener("click", function () { action("clear"); });
   els.antRows.addEventListener("change", onCfgInput);
+  els.search.addEventListener("input", function () { if (lastData) render(lastData); });
   els.windowSec.addEventListener("change", onCfgInput);
   document.getElementById("btnReset").addEventListener("click", function () {
     cfg = JSON.parse(JSON.stringify(DEFAULT_CFG));
