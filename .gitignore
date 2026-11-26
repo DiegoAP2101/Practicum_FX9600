@@ -8,3 +8,8 @@ capturas/
 .vscode/
 .idea/
 *.iml
+
+.env
+.venv/
+__pycache__/
+out-linux/

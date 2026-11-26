@@ -134,3 +134,8 @@ Para una futura aplicación hay dos caminos:
 - Con ~130 lecturas/seg la lectora genera mucho tráfico; el servidor agrega por EPC
   y el navegador consulta snapshots cada 250 ms (no se transmite lectura por lectura).
 - La fase se convierte a grados con `(180 / 32767) × valor` (fórmula del sample de Zebra).
+
+Para guardar capturas en Cloud SQL, consulta la [guía de persistencia](persistence/README.md).
+
+La [vista remota en GCP](remote/README.md) muestra el inventario activo y
+permite consultar el histórico por EPC.

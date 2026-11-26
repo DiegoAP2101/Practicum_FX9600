@@ -21,6 +21,7 @@ public final class CsvLog {
 
     private BufferedWriter out;
     private Path file;
+    private Path pending;
 
     /** Abre un archivo nuevo. No hace nada si ya hay uno abierto. */
     public synchronized void start() throws IOException {
@@ -28,8 +29,10 @@ public final class CsvLog {
             return;
         }
         Files.createDirectories(DIR);
-        file = DIR.resolve("lecturas_" + new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date()) + ".csv");
-        out = Files.newBufferedWriter(file, StandardCharsets.UTF_8);
+        file = DIR.resolve("lecturas_" + new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date())
+                + "_" + java.util.UUID.randomUUID() + ".csv");
+        pending = file.resolveSibling(file.getFileName() + ".part");
+        out = Files.newBufferedWriter(pending, StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE_NEW);
         out.write(HEADER);
         out.newLine();
         System.out.println("[csv] Grabando en " + file.toAbsolutePath());
@@ -42,6 +45,7 @@ public final class CsvLog {
         }
         try {
             out.close();
+            Files.move(pending, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
             System.out.println("[csv] Guardado " + file.toAbsolutePath());
         } catch (IOException e) {
             System.out.println("[csv] Error al cerrar " + file + ": " + e.getMessage());
@@ -68,7 +72,8 @@ public final class CsvLog {
             out.newLine();
         } catch (IOException e) {
             System.out.println("[csv] Error al escribir, se detiene la grabacion: " + e.getMessage());
-            stop();
+            try { out.close(); } catch (IOException ignored) { }
+            out = null; // Conserva el .part para recuperacion manual.
         }
     }
 }
