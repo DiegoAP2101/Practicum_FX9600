@@ -33,9 +33,18 @@ acuerda primero el modelo de acceso con el equipo.
 ## Publicación desde Windows
 
 Con FortiClient conectado y la aplicación Java en ejecución, abre una terminal
-PowerShell. Desde la raíz del proyecto, define en esa sesión RFID_REMOTE_URL
-con la URL HTTPS del servicio y RFID_PUBLISH_TOKEN con el secreto del publicador.
-Ejecuta `py -3 remote/publish.py`. Prueba primero con el simulador, después con
+PowerShell desde la raíz del proyecto:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+py -3 remote/publish.py
+```
+
+En el editor completa solo `RFID_PUBLISH_TOKEN` con el valor del secreto
+`rfid-publish-token`, guarda y cierra. Las variables del entorno de la terminal
+tienen prioridad sobre el archivo. Comparte únicamente el token con la persona
+que publica las lecturas, por un canal privado. Prueba primero con el simulador, después con
 la lectora real. La vista remota abre con usuario viewer y su contraseña.
 
 Para el histórico, ejecuta también el sincronizador descrito en
