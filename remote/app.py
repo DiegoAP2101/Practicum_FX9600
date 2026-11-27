@@ -1,6 +1,8 @@
 import hmac
 import os
 from datetime import datetime, timedelta
+from urllib.parse import urlsplit
+from assets import install
 
 import psycopg
 from flask import Flask, Response, jsonify, request, send_from_directory
@@ -22,6 +24,17 @@ def authorize():
                        'RFID_PUBLISH_TOKEN'):
             return '', 401
     else:
+        if request.path.startswith('/api/assets') and request.method not in ('GET', 'HEAD', 'OPTIONS'):
+            origin = request.headers.get('Origin')
+            if origin and urlsplit(origin).netloc != request.host:
+                return jsonify(error='Origen no permitido'), 403
+            credentials = request.authorization
+            if not os.environ.get('RFID_ADMIN_PASSWORD'):
+                return jsonify(error='Administracion pendiente de configurar'), 503
+            if not credentials or credentials.type != 'basic' or credentials.username != 'admin' or not matches(
+                    credentials.password or '', 'RFID_ADMIN_PASSWORD'):
+                return jsonify(error='Se requiere la contraseña de administrador'), 403
+            return None
         credentials = request.authorization
         if not credentials or credentials.type != 'basic' or credentials.username != 'viewer' or not matches(
                 credentials.password or '', 'RFID_VIEW_PASSWORD'):
@@ -36,6 +49,9 @@ def no_cache(response):
 
 def database():
     return psycopg.connect(os.environ['RFID_DATABASE_URL'], connect_timeout=5)
+
+
+install(app, database)
 
 
 @app.get('/')
@@ -91,10 +107,18 @@ def history():
         params += (epc,)
     with database() as conn:
         rows = conn.execute(f"""
-            SELECT pc_time, epc, antenna, rssi_dbm, reads, reader_id
-            FROM public.rfid_readings {filters}
+            SELECT pc_time, epc, antenna, rssi_dbm, reads, reader_id, assigned.name
+            FROM public.rfid_readings r
+            LEFT JOIN LATERAL (
+                SELECT a.name FROM public.asset_tags t JOIN public.assets a ON a.id=t.asset_id
+                WHERE t.epc=r.epc AND t.assigned_at<=r.pc_time
+                  AND (t.unassigned_at IS NULL OR t.unassigned_at>r.pc_time)
+                ORDER BY t.assigned_at DESC LIMIT 1
+            ) assigned ON true
+            {filters}
             ORDER BY pc_time DESC, event_id DESC LIMIT 101 OFFSET %s
         """, (*params, page * 100)).fetchall()
+        asset_names = [row[6] for row in rows[:100]]
         route = []
         if epc and page == 0:
             route = conn.execute(f"""
@@ -122,7 +146,8 @@ def history():
                 ORDER BY pc_time, reader_id, session_id LIMIT 501
             """, params).fetchall()
     return jsonify(
-        rows=[[ts.isoformat(), *rest] for ts, *rest in rows[:100]],
+        rows=[[row[0].isoformat(), *row[1:6]] for row in rows[:100]],
+        asset_names=asset_names,
         more=len(rows) > 100,
         route=[[ts.isoformat(), antenna, reader, str(session), gap]
                for ts, antenna, reader, session, gap in route[:500]],

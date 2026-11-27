@@ -71,3 +71,29 @@ El fondo `lab-plan.webp` se proyectó desde el GLB del laboratorio con corte
 horizontal a 2.13 m sobre el piso. La vista usa Y de MATLAB hacia la derecha
 y X hacia abajo, relativos a ESQUINA. Las divisiones quedan en Y=2.65 y
 Y=6.27 m. Se muestran los cuatro pares en el orden del script MATLAB.
+
+## Catalogo compartido de objetos
+
+Aplicar `persistence/migrations/001_assets.sql` en la base `rfid` como propietario
+antes de desplegar esta version. El script conserva tablas existentes y concede
+SELECT/INSERT/UPDATE y uso de secuencias a `rfid_web`; no concede DELETE.
+
+Configurar `RFID_ADMIN_PASSWORD` desde el secreto `rfid-admin-password`.
+El usuario `viewer` consulta el catalogo; las escrituras exigen credenciales
+`admin` mediante HTTPS. En Objetos, introducir la contraseña administrativa;
+no se guarda en localStorage. «Olvidar contraseña» la borra del campo.
+
+Registrar codigo de inventario unico, nombre, descripcion y EPC opcional.
+Editar permite reemplazar o retirar el EPC. Dar de baja conserva el objeto y
+cierra su asignacion, liberando el EPC. Las asignaciones tienen vigencia temporal:
+el historico muestra el objeto asignado al EPC en la fecha de la lectura, con su
+nombre actual. Las detecciones anteriores al alta permanecen sin objeto asociado.
+La version de cada objeto evita sobrescribir una edicion concurrente.
+
+Los nombres del catalogo antiguo del navegador se ofrecen como formularios para
+registrarlos en GCP con un codigo de inventario; no se borran ni importan solos.
+El catalogo compartido se actualiza cada 15 segundos. «Tags anteriores» muestra
+las asignaciones cerradas y la actual. Las bajas no se restauran desde esta version.
+
+Pruebas: `tests/test_assets.py` usa RFID_DATABASE_URL contra una base migrada y
+revierte todos los objetos de prueba. Requiere las dependencias de remote.

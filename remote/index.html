@@ -144,14 +144,28 @@ th,td{border-bottom:1px solid var(--line)}
 <p id="paging" hidden><button id="previous">Anterior</button> <button id="next">Siguiente</button></p>
 </section>
 <section id="objects" class="screen" hidden>
-<h1>Objects / Data</h1>
+<h1>Objetos</h1>
+<p>Catálogo compartido del laboratorio. La baja conserva el historial y libera el tag.</p>
+<label>Contraseña de administrador <input id="admin-password" type="password" autocomplete="off"></label>
+<button id="lock-catalog" type="button">Olvidar contraseña</button>
 <form id="catalog-form">
-<label>EPC <input id="object-epc" required maxlength="128" autocomplete="off"></label>
+<input id="object-id" type="hidden">
+<label>Código de inventario <input id="object-code" required maxlength="80"></label>
 <label>Nombre del objeto <input id="object-name" required maxlength="120" placeholder="Multímetro de banco 2"></label>
-<button>Guardar</button>
+<label>Descripción <input id="object-description" maxlength="2000"></label>
+<label>EPC (opcional) <input id="object-epc" maxlength="128" pattern="[0-9a-fA-F]+" autocomplete="off"></label>
+<p>Deja el EPC vacío para retirar el tag. Un cambio se aplica desde el momento de guardar.</p>
+<button id="save-object">Guardar objeto</button>
+<button id="new-object" type="button">Nuevo / cancelar edición</button>
 </form>
-<p id="catalog-status" role="status">Catálogo guardado en este navegador.</p>
-<table><thead><tr><th>Objeto</th><th>EPC</th><th>Acción</th></tr></thead><tbody id="catalog"></tbody></table>
+<p id="catalog-status" role="status">Cargando catálogo de GCP…</p>
+<button id="reload-catalog" type="button">Actualizar catálogo</button>
+<p id="legacy-notice" hidden>Hay nombres guardados anteriormente en este navegador; aún no son objetos del catálogo compartido.</p>
+<div id="legacy-catalog"></div>
+<table><thead><tr><th>Código</th><th>Objeto</th><th>EPC</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="catalog"></tbody></table>
+<h2>Historial de asignaciones</h2>
+<p id="tag-history-status" role="status">Selecciona «Tags anteriores» en un objeto.</p>
+<table><thead><tr><th>EPC</th><th>Asignado</th><th>Retirado</th></tr></thead><tbody id="tag-history"></tbody></table>
 </section>
 </main>
 <script>
@@ -228,7 +242,7 @@ async function search(target, resetRoute = false) {
         const data = await get('/api/history?' + params);
         if (number !== requestNumber) return;
         page = target;
-        render('history', data.rows.map(([ts, epc, ...rest]) => [formatTime(ts), catalog.get(epc) ? catalog.get(epc) + ' · ' + epc : epc, ...rest]));
+        render('history', data.rows.map(([ts, epc, antenna, rssi, reads, reader], i) => [formatTime(ts), data.asset_names?.[i] ? data.asset_names[i] + ' · ' + epc : epc, antenna, rssi, reads, reader]));
         byId('result').textContent = data.rows.length ? 'Página ' + (page + 1) : 'Sin lecturas en ese intervalo';
         byId('paging').hidden = !data.more && page === 0;
         byId('previous').disabled = page === 0;
@@ -266,7 +280,9 @@ byId('previous').onclick = () => search(page - 1);
 byId('next').onclick = () => search(page + 1);
 const catalogKey = 'rfid.objects.v1';
 let catalog = new Map();
-try { catalog = new Map(JSON.parse(localStorage.getItem(catalogKey) || '[]')); } catch {}
+let objects = [];
+let editingVersion = null;
+let catalogLoaded = false;
 let latestGroups = [[], [], [], []];
 
 function showView(view) {
@@ -275,7 +291,7 @@ function showView(view) {
         if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
     }
-    byId('page-title').textContent = {overview: 'Overview', historical: 'Histórico', objects: 'Objects / Data'}[view];
+    byId('page-title').textContent = {overview: 'Overview', historical: 'Histórico', objects: 'Objetos'}[view];
     if (mobileNavigation.matches) closeNavigation();
 }
 function closeNavigation() {
@@ -337,6 +353,7 @@ function renderDetected() {
                 item.append(detail);
                 item.onclick = () => {
                     showView('objects');
+                    newObject();
                     byId('object-epc').value = tag.epc;
                     byId('object-name').value = '';
                     byId('object-name').focus();
@@ -370,47 +387,110 @@ function renderDetected() {
     byId('unassigned').hidden = !unassigned.length;
     byId('detected').replaceChildren(...unassigned);
 }
+function newObject() {
+    byId('catalog-form').reset();
+    editingVersion = null;
+}
 function renderCatalog() {
     const body = byId('catalog');
     body.replaceChildren();
-    if (!catalog.size) {
+    if (!objects.length) {
         const cell = body.insertRow().insertCell();
-        cell.colSpan = 3;
-        cell.textContent = 'Aún no hay objetos registrados.';
+        cell.colSpan = 5;
+        cell.textContent = catalogLoaded ? 'Aún no hay objetos registrados.' : 'Catálogo no disponible.';
     }
-    for (const [epc, name] of [...catalog].sort((a,b) => a[1].localeCompare(b[1]))) {
+    for (const asset of objects) {
         const row = body.insertRow();
-        row.insertCell().textContent = name;
-        row.insertCell().textContent = epc;
-        const edit = document.createElement('button');
-        edit.textContent = 'Editar';
-        edit.onclick = () => {
-            byId('object-epc').value = epc;
-            byId('object-name').value = name;
-            byId('object-name').focus();
+        for (const value of [asset.inventory_code, asset.name, asset.epc || 'Sin tag', asset.active ? 'Activo' : 'Baja']) row.insertCell().textContent = value;
+        const actions = row.insertCell();
+        const button = (label, action) => {
+            const el = document.createElement('button');
+            el.textContent = label; el.onclick = action; actions.append(el);
         };
-        row.insertCell().append(edit);
+        if (asset.active) {
+            button('Editar', () => {
+                byId('object-id').value = asset.id;
+                byId('object-code').value = asset.inventory_code;
+                byId('object-name').value = asset.name;
+                byId('object-description').value = asset.description || '';
+                byId('object-epc').value = asset.epc || '';
+                editingVersion = asset.updated_at;
+                byId('object-name').focus();
+            });
+            button('Dar de baja', async () => {
+                if (!confirm('¿Dar de baja «' + asset.name + '»? Se liberará su tag y se conservará su historial.')) return;
+                try {
+                    await writeCatalog('/api/assets/' + asset.id + '/deactivate', 'POST', {version: asset.updated_at});
+                    if (byId('object-id').value === String(asset.id)) newObject();
+                    await loadCatalog();
+                    byId('catalog-status').textContent = 'Objeto dado de baja.';
+                } catch (error) { byId('catalog-status').textContent = error.message; }
+            });
+        }
+        button('Tags anteriores', async () => {
+            try {
+                const data = await get('/api/assets/' + asset.id + '/tags');
+                render('tag-history', data.tags.map(t => [t.epc, formatTime(t.assigned_at), t.unassigned_at ? formatTime(t.unassigned_at) : 'Asignación actual']));
+                byId('tag-history-status').textContent = asset.name + (data.tags.length ? '' : ' · Sin asignaciones');
+            } catch (error) { byId('tag-history-status').textContent = error.message; }
+        });
     }
 }
-byId('catalog-form').onsubmit = event => {
-    event.preventDefault();
-    const epc = byId('object-epc').value.trim().toUpperCase();
-    const name = byId('object-name').value.trim();
-    if (!epc || !name) return;
-    const updated = new Map(catalog).set(epc, name);
-    try {
-        localStorage.setItem(catalogKey, JSON.stringify([...updated]));
-    } catch {
-        byId('catalog-status').textContent = 'No se pudo guardar el catálogo en este navegador.';
-        return;
+async function loadCatalog() {
+    const data = await get('/api/assets');
+    objects = data.assets;
+    catalogLoaded = true;
+    catalog = new Map(objects.filter(a => a.active && a.epc).map(a => [a.epc, a.name]));
+    renderCatalog(); renderDetected(); renderLegacy();
+}
+async function writeCatalog(path, method, data) {
+    const password = byId('admin-password').value;
+    if (!password) throw new Error('Introduce la contraseña de administrador para guardar cambios.');
+    const bytes = new TextEncoder().encode('admin:' + password);
+    const authorization = 'Basic ' + btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
+    const response = await fetch(path, {method, headers: {'Content-Type': 'application/json', Authorization: authorization}, body: JSON.stringify(data)});
+    if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || 'No se pudo guardar el cambio');
     }
-    catalog = updated;
-    renderCatalog();
-    renderDetected();
-    byId('catalog-status').textContent = name + ' guardado en este navegador.';
-    event.target.reset();
+}
+function renderLegacy() {
+    let entries = [];
+    try { entries = JSON.parse(localStorage.getItem(catalogKey) || '[]'); } catch {}
+    if (!Array.isArray(entries)) entries = [];
+    entries = entries.filter(e => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string' && !catalog.has(e[0]));
+    byId('legacy-notice').hidden = !entries.length;
+    byId('legacy-catalog').replaceChildren(...entries.map(([epc, name]) => {
+        const button = document.createElement('button');
+        button.textContent = 'Registrar: ' + name + ' · ' + epc;
+        button.onclick = () => { newObject(); byId('object-name').value = name; byId('object-epc').value = epc; byId('object-code').focus(); };
+        return button;
+    }));
+}
+byId('catalog-form').onsubmit = async event => {
+    event.preventDefault();
+    const id = byId('object-id').value;
+    const data = {inventory_code: byId('object-code').value.trim(), name: byId('object-name').value.trim(),
+        description: byId('object-description').value.trim(), epc: byId('object-epc').value.trim().toUpperCase(), version: editingVersion};
+    byId('save-object').disabled = true;
+    try {
+        await writeCatalog('/api/assets' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', data);
+        newObject();
+        await loadCatalog();
+        byId('catalog-status').textContent = 'Objeto guardado en GCP.';
+    } catch (error) { byId('catalog-status').textContent = error.message; }
+    finally { byId('save-object').disabled = false; }
 };
+byId('new-object').onclick = newObject;
+byId('lock-catalog').onclick = () => { byId('admin-password').value = ''; };
+byId('reload-catalog').onclick = () => loadCatalog().then(() => { byId('catalog-status').textContent = 'Catálogo actualizado.'; }).catch(error => { byId('catalog-status').textContent = error.message; });
+async function pollCatalog() {
+    try { const first = !catalogLoaded; await loadCatalog(); if (first) byId('catalog-status').textContent = 'Catálogo compartido disponible.'; }
+    catch (error) { byId('catalog-status').textContent = error.message; }
+    setTimeout(pollCatalog, 15000);
+}
 renderCatalog();
+pollCatalog();
 showView('overview');
 if (!mobileNavigation.matches) openNavigation();
 refresh();
