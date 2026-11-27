@@ -99,3 +99,12 @@ asignaciones historicas. Los datos antiguos en localStorage no se borran.
 
 Pruebas: `tests/test_assets.py` usa RFID_DATABASE_URL contra una base migrada y
 revierte todos los objetos de prueba. Requiere las dependencias de remote.
+
+## Overview: objetos registrados
+
+El plano muestra solo EPC asignados a objetos activos del catalogo compartido,
+con señal reciente y zona estimada. No hay panel de tags sin asignar. Cada
+indicador lleva el nombre del objeto y abre el historico de su EPC al pulsarlo.
+Los nodos se conservan entre actualizaciones y sus posiciones transicionan en
+850 ms; se respeta prefers-reduced-motion. La animacion representa cambios de
+zona estimada, no coordenadas ni un recorrido fisico medido.
