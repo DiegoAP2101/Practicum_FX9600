@@ -80,20 +80,22 @@ SELECT/INSERT/UPDATE y uso de secuencias a `rfid_web`; no concede DELETE.
 
 Configurar `RFID_ADMIN_PASSWORD` desde el secreto `rfid-admin-password`.
 El usuario `viewer` consulta el catalogo; las escrituras exigen credenciales
-`admin` mediante HTTPS. En Objetos, introducir la contraseña administrativa;
-no se guarda en localStorage. «Olvidar contraseña» la borra del campo.
+`admin` mediante HTTPS. Objetos muestra primero una pantalla de contraseña.
+POST /api/assets/unlock verifica la contraseña antes de abrir el editor.
+La autorizacion se conserva solo en memoria de la pagina y se pierde al recargar.
 
-Registrar codigo de inventario unico, nombre, descripcion y EPC opcional.
+El editor muestra solo Nombre y EPC; el codigo interno se genera automaticamente.
+Al editar se conservan el codigo y la descripcion existentes.
 Editar permite reemplazar o retirar el EPC. Dar de baja conserva el objeto y
 cierra su asignacion, liberando el EPC. Las asignaciones tienen vigencia temporal:
 el historico muestra el objeto asignado al EPC en la fecha de la lectura, con su
 nombre actual. Las detecciones anteriores al alta permanecen sin objeto asociado.
 La version de cada objeto evita sobrescribir una edicion concurrente.
 
-Los nombres del catalogo antiguo del navegador se ofrecen como formularios para
-registrarlos en GCP con un codigo de inventario; no se borran ni importan solos.
-El catalogo compartido se actualiza cada 15 segundos. «Tags anteriores» muestra
-las asignaciones cerradas y la actual. Las bajas no se restauran desde esta version.
+El catalogo se actualiza cada 15 segundos. La lista muestra objetos activos;
+al pasar el cursor o enfocar la fila aparecen los iconos de editar y eliminar.
+En pantallas tactiles permanecen visibles. Eliminar da de baja y conserva las
+asignaciones historicas. Los datos antiguos en localStorage no se borran.
 
 Pruebas: `tests/test_assets.py` usa RFID_DATABASE_URL contra una base migrada y
 revierte todos los objetos de prueba. Requiere las dependencias de remote.

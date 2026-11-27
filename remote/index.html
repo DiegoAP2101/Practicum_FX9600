@@ -94,6 +94,39 @@ th,td{border-bottom:1px solid var(--line)}
 .object-dot{position:absolute;width:14px;height:14px;border-radius:50%;padding:0;background:#202739;border:2px solid white;box-shadow:0 0 0 1px #202739;transform:translate(-50%,-50%)}
 .object-dot:hover,.object-dot:focus-visible{background:#175847;outline:2px solid #175847;outline-offset:2px}
 @media(max-width:760px){body.sidebar-open{padding-left:0}body:has(#navigation[open]){overflow:hidden}main{padding:20px 16px}.appbar{padding:0 16px}.app-label{display:none}.assets{margin-top:20px}.screen>h1,.screen>h2{font-size:17px}}
+
+/* Object management: password gate, two fields and a quiet list. */
+.objects-shell{max-width:680px;margin:28px auto;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1d1d1f}
+.objects-shell h1{font-size:30px;letter-spacing:-1px;font-weight:650;margin:0 0 28px}
+.objects-gate{max-width:340px;margin:80px auto;text-align:center}
+.objects-gate h1{margin:18px 0 8px}.objects-gate p{color:#86868b;font-size:14px;line-height:1.5}
+.lock-symbol{display:grid;place-items:center;margin:auto;width:62px;height:62px;background:#f5f5f7;border-radius:18px}
+.lock-symbol svg{width:28px;height:28px;fill:none;stroke:#6e6e73;stroke-width:1.5}
+#unlock-form{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-top:24px}
+.objects-shell input{box-sizing:border-box;width:100%;font-size:16px;padding:15px 16px;border:1px solid #d2d2d7;border-radius:12px;background:#fff;transition:border-color .15s,box-shadow .15s;outline:none}
+.objects-shell input:focus{border-color:#0071e3;box-shadow:0 0 0 3px #0071e326}
+.objects-shell input::placeholder{color:#a1a1a6}
+#catalog-form{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:0}
+#catalog-form label{font-size:13px;font-weight:500;color:#6e6e73;gap:9px;min-width:0}
+.object-form-actions{grid-column:1/-1;display:flex;gap:10px}
+.objects-shell .apple-primary{background:#0071e3;border:0;border-radius:10px;color:white;padding:12px 24px;font-size:14px;font-weight:500;min-height:44px}
+.objects-shell .apple-primary:hover{background:#0077ed}
+.objects-shell .apple-secondary{background:#f5f5f7;border:0;border-radius:10px;color:#6e6e73;padding:12px 18px}
+#catalog-status{min-height:20px;margin:14px 0 28px;font-size:13px}
+.saved-heading{font-size:17px;font-weight:600;letter-spacing:-.3px;margin:0 0 12px}
+.object-list{list-style:none;margin:0;padding:0;border:1px solid #e8e8ed;border-radius:16px;overflow:hidden}
+.object-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;background:#fff;border-bottom:1px solid #eeeef0;outline:none;transition:background .15s}
+.object-row:last-child{border-bottom:0}.object-row:hover,.object-row:focus-within{background:#f5f5f7}
+.object-copy{min-width:0}.object-copy strong{display:block;font-size:15px;font-weight:550;overflow-wrap:anywhere}.object-copy small{display:block;margin-top:5px;color:#86868b;font-size:12px;overflow-wrap:anywhere}
+.object-actions{display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity .15s;flex-shrink:0}
+.object-row:hover .object-actions,.object-row:focus-within .object-actions{opacity:1;pointer-events:auto}
+.object-actions button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:9px;background:transparent;color:#6e6e73}
+.object-actions button:hover{background:#e8e8ed;color:#0071e3}.object-actions button.trash:hover{color:#d70015;background:#ffebed}
+.object-actions svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.object-empty{padding:28px;text-align:center;color:#86868b;font-size:14px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(hover:none){.object-actions{opacity:1;pointer-events:auto}}
+@media(max-width:600px){.objects-shell{margin:12px auto}#catalog-form{grid-template-columns:1fr}.object-row{padding:16px 12px}.objects-gate{margin:50px auto}}
 </style>
 <header class="appbar"><button id="menu" type="button" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span id="page-title">Overview</span><span class="app-label">Laboratorio RFID</span></header>
 <dialog id="navigation" aria-label="Navegación">
@@ -144,28 +177,29 @@ th,td{border-bottom:1px solid var(--line)}
 <p id="paging" hidden><button id="previous">Anterior</button> <button id="next">Siguiente</button></p>
 </section>
 <section id="objects" class="screen" hidden>
+<div class="objects-shell">
+<div id="objects-gate" class="objects-gate">
+<div class="lock-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+<h1>Objetos</h1><p>Introduce la contraseña para continuar.</p>
+<form id="unlock-form">
+<label class="sr-only" for="admin-password">Contraseña</label>
+<input id="admin-password" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+<button id="unlock-button" class="apple-primary">Entrar</button>
+</form><p id="unlock-status" role="status"></p>
+</div>
+<div id="objects-editor" hidden>
 <h1>Objetos</h1>
-<p>Catálogo compartido del laboratorio. La baja conserva el historial y libera el tag.</p>
-<label>Contraseña de administrador <input id="admin-password" type="password" autocomplete="off"></label>
-<button id="lock-catalog" type="button">Olvidar contraseña</button>
-<form id="catalog-form">
+<form id="catalog-form" class="object-form">
 <input id="object-id" type="hidden">
-<label>Código de inventario <input id="object-code" required maxlength="80"></label>
-<label>Nombre del objeto <input id="object-name" required maxlength="120" placeholder="Multímetro de banco 2"></label>
-<label>Descripción <input id="object-description" maxlength="2000"></label>
-<label>EPC (opcional) <input id="object-epc" maxlength="128" pattern="[0-9a-fA-F]+" autocomplete="off"></label>
-<p>Deja el EPC vacío para retirar el tag. Un cambio se aplica desde el momento de guardar.</p>
-<button id="save-object">Guardar objeto</button>
-<button id="new-object" type="button">Nuevo / cancelar edición</button>
+<label>Nombre del objeto<input id="object-name" required maxlength="120" placeholder="Nombre del objeto" autocomplete="off"></label>
+<label>EPC<input id="object-epc" maxlength="128" pattern="[0-9a-fA-F]+" placeholder="EPC del tag" autocomplete="off"></label>
+<div class="object-form-actions"><button id="save-object" class="apple-primary">Guardar</button><button id="new-object" class="apple-secondary" type="button" hidden>Cancelar</button></div>
 </form>
-<p id="catalog-status" role="status">Cargando catálogo de GCP…</p>
-<button id="reload-catalog" type="button">Actualizar catálogo</button>
-<p id="legacy-notice" hidden>Hay nombres guardados anteriormente en este navegador; aún no son objetos del catálogo compartido.</p>
-<div id="legacy-catalog"></div>
-<table><thead><tr><th>Código</th><th>Objeto</th><th>EPC</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="catalog"></tbody></table>
-<h2>Historial de asignaciones</h2>
-<p id="tag-history-status" role="status">Selecciona «Tags anteriores» en un objeto.</p>
-<table><thead><tr><th>EPC</th><th>Asignado</th><th>Retirado</th></tr></thead><tbody id="tag-history"></tbody></table>
+<p id="catalog-status" role="status"></p>
+<h2 class="saved-heading">Objetos guardados</h2>
+<ul id="catalog" class="object-list" aria-label="Objetos guardados"></ul>
+</div>
+</div>
 </section>
 </main>
 <script>
@@ -278,7 +312,8 @@ byId('search').addEventListener('submit', event => {
 });
 byId('previous').onclick = () => search(page - 1);
 byId('next').onclick = () => search(page + 1);
-const catalogKey = 'rfid.objects.v1';
+let adminAuthorization = '';
+let editingAsset = null;
 let catalog = new Map();
 let objects = [];
 let editingVersion = null;
@@ -389,108 +424,115 @@ function renderDetected() {
 }
 function newObject() {
     byId('catalog-form').reset();
+    byId('object-id').value = '';
     editingVersion = null;
+    editingAsset = null;
+    byId('new-object').hidden = true;
+    byId('save-object').textContent = 'Guardar';
 }
 function renderCatalog() {
     const body = byId('catalog');
     body.replaceChildren();
-    if (!objects.length) {
-        const cell = body.insertRow().insertCell();
-        cell.colSpan = 5;
-        cell.textContent = catalogLoaded ? 'Aún no hay objetos registrados.' : 'Catálogo no disponible.';
+    const active = objects.filter(a => a.active);
+    if (!active.length) {
+        const empty = document.createElement('li'); empty.className = 'object-empty';
+        empty.textContent = catalogLoaded ? 'Aún no hay objetos guardados.' : 'Cargando objetos…'; body.append(empty);
     }
-    for (const asset of objects) {
-        const row = body.insertRow();
-        for (const value of [asset.inventory_code, asset.name, asset.epc || 'Sin tag', asset.active ? 'Activo' : 'Baja']) row.insertCell().textContent = value;
-        const actions = row.insertCell();
-        const button = (label, action) => {
-            const el = document.createElement('button');
-            el.textContent = label; el.onclick = action; actions.append(el);
+    for (const asset of active) {
+        const row = document.createElement('li'); row.className = 'object-row'; row.tabIndex = 0;
+        const copy = document.createElement('div'); copy.className = 'object-copy';
+        const name = document.createElement('strong'); name.textContent = asset.name;
+        const epc = document.createElement('small'); epc.textContent = asset.epc || 'Sin EPC';
+        copy.append(name, epc);
+        const actions = document.createElement('div'); actions.className = 'object-actions';
+        const button = (label, path, action, className = '') => {
+            const el = document.createElement('button'); el.type = 'button'; el.className = className;
+            el.title = label; el.setAttribute('aria-label', label + ' ' + asset.name);
+            el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+            el.onclick = action; actions.append(el);
         };
-        if (asset.active) {
-            button('Editar', () => {
-                byId('object-id').value = asset.id;
-                byId('object-code').value = asset.inventory_code;
-                byId('object-name').value = asset.name;
-                byId('object-description').value = asset.description || '';
-                byId('object-epc').value = asset.epc || '';
-                editingVersion = asset.updated_at;
-                byId('object-name').focus();
-            });
-            button('Dar de baja', async () => {
-                if (!confirm('¿Dar de baja «' + asset.name + '»? Se liberará su tag y se conservará su historial.')) return;
-                try {
-                    await writeCatalog('/api/assets/' + asset.id + '/deactivate', 'POST', {version: asset.updated_at});
-                    if (byId('object-id').value === String(asset.id)) newObject();
-                    await loadCatalog();
-                    byId('catalog-status').textContent = 'Objeto dado de baja.';
-                } catch (error) { byId('catalog-status').textContent = error.message; }
-            });
-        }
-        button('Tags anteriores', async () => {
-            try {
-                const data = await get('/api/assets/' + asset.id + '/tags');
-                render('tag-history', data.tags.map(t => [t.epc, formatTime(t.assigned_at), t.unassigned_at ? formatTime(t.unassigned_at) : 'Asignación actual']));
-                byId('tag-history-status').textContent = asset.name + (data.tags.length ? '' : ' · Sin asignaciones');
-            } catch (error) { byId('tag-history-status').textContent = error.message; }
+        button('Editar', 'm15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15v5Z', () => {
+            editingAsset = asset;
+            editingVersion = asset.updated_at;
+            byId('object-id').value = asset.id;
+            byId('object-name').value = asset.name;
+            byId('object-epc').value = asset.epc || '';
+            byId('new-object').hidden = false;
+            byId('save-object').textContent = 'Guardar cambios';
+            byId('object-name').focus();
         });
+        button('Eliminar', 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7', async () => {
+            if (!confirm('¿Eliminar «' + asset.name + '» de la lista? Su historial se conservará.')) return;
+            try {
+                await writeCatalog('/api/assets/' + asset.id + '/deactivate', 'POST', {version: asset.updated_at});
+                if (byId('object-id').value === String(asset.id)) newObject();
+                await loadCatalog();
+                byId('catalog-status').textContent = 'Objeto eliminado.';
+            } catch (error) { byId('catalog-status').textContent = error.message; }
+        }, 'trash');
+        row.append(copy, actions); body.append(row);
     }
 }
 async function loadCatalog() {
     const data = await get('/api/assets');
-    objects = data.assets;
-    catalogLoaded = true;
+    objects = data.assets; catalogLoaded = true;
     catalog = new Map(objects.filter(a => a.active && a.epc).map(a => [a.epc, a.name]));
-    renderCatalog(); renderDetected(); renderLegacy();
+    renderCatalog(); renderDetected();
 }
-async function writeCatalog(path, method, data) {
-    const password = byId('admin-password').value;
-    if (!password) throw new Error('Introduce la contraseña de administrador para guardar cambios.');
-    const bytes = new TextEncoder().encode('admin:' + password);
-    const authorization = 'Basic ' + btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
+function lockObjects(message = '') {
+    adminAuthorization = '';
+    byId('objects-editor').hidden = true;
+    byId('objects-gate').hidden = false;
+    byId('unlock-status').textContent = message;
+}
+async function writeCatalog(path, method, data, authorization = adminAuthorization) {
+    if (!authorization) throw new Error('Introduce la contraseña para continuar.');
     const response = await fetch(path, {method, headers: {'Content-Type': 'application/json', Authorization: authorization}, body: JSON.stringify(data)});
     if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
+        if (response.status === 403) lockObjects('Contraseña incorrecta. Inténtalo de nuevo.');
         throw new Error(payload.error || 'No se pudo guardar el cambio');
     }
 }
-function renderLegacy() {
-    let entries = [];
-    try { entries = JSON.parse(localStorage.getItem(catalogKey) || '[]'); } catch {}
-    if (!Array.isArray(entries)) entries = [];
-    entries = entries.filter(e => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string' && !catalog.has(e[0]));
-    byId('legacy-notice').hidden = !entries.length;
-    byId('legacy-catalog').replaceChildren(...entries.map(([epc, name]) => {
-        const button = document.createElement('button');
-        button.textContent = 'Registrar: ' + name + ' · ' + epc;
-        button.onclick = () => { newObject(); byId('object-name').value = name; byId('object-epc').value = epc; byId('object-code').focus(); };
-        return button;
-    }));
-}
+byId('unlock-form').onsubmit = async event => {
+    event.preventDefault();
+    const bytes = new TextEncoder().encode('admin:' + byId('admin-password').value);
+    const authorization = 'Basic ' + btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
+    byId('unlock-button').disabled = true;
+    byId('unlock-status').textContent = '';
+    try {
+        await writeCatalog('/api/assets/unlock', 'POST', {}, authorization);
+        await loadCatalog();
+        adminAuthorization = authorization;
+        byId('admin-password').value = '';
+        byId('objects-gate').hidden = true;
+        byId('objects-editor').hidden = false;
+        byId('catalog-status').textContent = '';
+        byId('object-name').focus();
+    } catch (error) { byId('unlock-status').textContent = error.message; }
+    finally { byId('unlock-button').disabled = false; }
+};
 byId('catalog-form').onsubmit = async event => {
     event.preventDefault();
     const id = byId('object-id').value;
-    const data = {inventory_code: byId('object-code').value.trim(), name: byId('object-name').value.trim(),
-        description: byId('object-description').value.trim(), epc: byId('object-epc').value.trim().toUpperCase(), version: editingVersion};
+    const data = {inventory_code: editingAsset?.inventory_code || 'OBJ-' + crypto.randomUUID(),
+        name: byId('object-name').value.trim(), description: editingAsset?.description || '',
+        epc: byId('object-epc').value.trim().toUpperCase(), version: editingVersion};
     byId('save-object').disabled = true;
     try {
         await writeCatalog('/api/assets' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', data);
-        newObject();
-        await loadCatalog();
-        byId('catalog-status').textContent = 'Objeto guardado en GCP.';
+        newObject(); await loadCatalog();
+        byId('catalog-status').textContent = 'Objeto guardado.';
     } catch (error) { byId('catalog-status').textContent = error.message; }
     finally { byId('save-object').disabled = false; }
 };
 byId('new-object').onclick = newObject;
-byId('lock-catalog').onclick = () => { byId('admin-password').value = ''; };
-byId('reload-catalog').onclick = () => loadCatalog().then(() => { byId('catalog-status').textContent = 'Catálogo actualizado.'; }).catch(error => { byId('catalog-status').textContent = error.message; });
 async function pollCatalog() {
-    try { const first = !catalogLoaded; await loadCatalog(); if (first) byId('catalog-status').textContent = 'Catálogo compartido disponible.'; }
+    try { await loadCatalog(); }
     catch (error) { byId('catalog-status').textContent = error.message; }
     setTimeout(pollCatalog, 15000);
 }
-renderCatalog();
-pollCatalog();
+renderCatalog(); pollCatalog();
 showView('overview');
 if (!mobileNavigation.matches) openNavigation();
 refresh();

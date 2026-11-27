@@ -54,6 +54,11 @@ def database():
 install(app, database)
 
 
+@app.post('/api/assets/unlock')
+def unlock_assets():
+    return '', 204
+
+
 @app.get('/')
 def index():
     return send_from_directory(app.root_path, 'index.html')
