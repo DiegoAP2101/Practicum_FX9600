@@ -28,6 +28,9 @@ public final class WebServer {
     private final TagSource source;
     private final Path indexHtml;
     private HttpServer server;
+    private final Path zoneFile = Path.of("zones.properties");
+    private volatile ZoneConfig zoneConfig;
+
 
     // Cronometro de lectura (acumulado + marca de inicio actual)
     private final Object clockLock = new Object();
@@ -42,9 +45,11 @@ public final class WebServer {
     }
 
     public void start() throws IOException {
+        zoneConfig = ZoneConfig.load(zoneFile);
         server = HttpServer.create(new InetSocketAddress(cfg.webHost, cfg.webPort), 0);
         server.createContext("/", this::handleIndex);
         server.createContext("/api/tags", this::handleTags);
+        server.createContext("/api/zones", this::handleZones);
         server.createContext("/api/start", ex -> handleAction(ex, "start"));
         server.createContext("/api/stop", ex -> handleAction(ex, "stop"));
         server.createContext("/api/clear", ex -> handleAction(ex, "clear"));
@@ -86,6 +91,32 @@ public final class WebServer {
             return;
         }
         sendText(ex, 200, "application/json", buildSnapshotJson());
+    }
+
+    private synchronized void handleZones(HttpExchange ex) throws IOException {
+        if ("GET".equals(ex.getRequestMethod())) {
+            sendText(ex, 200, "application/json", zoneConfig.json()); return;
+        }
+        if (!"POST".equals(ex.getRequestMethod())) {
+            sendText(ex, 405, "application/json", "{\"error\":\"Metodo no permitido\"}"); return;
+        }
+        try {
+            java.util.Properties p = new java.util.Properties();
+            String q = ex.getRequestURI().getQuery();
+            p.setProperty("windowSec", queryParam(q,"windowSec"));
+            for(int a=1;a<=8;a++) {
+                p.setProperty("zone"+a, queryParam(q,"zone"+a));
+                p.setProperty("min"+a, queryParam(q,"min"+a));
+            }
+            ZoneConfig updated = new ZoneConfig(p, true);
+            updated.save(zoneFile);
+            zoneConfig = updated;
+            sendText(ex, 200, "application/json", updated.json());
+        } catch (IllegalArgumentException | IOException e) {
+            StringBuilder error = new StringBuilder("{");
+            Json.field(error,"error",e.getMessage()); error.append('}');
+            sendText(ex, 400, "application/json", error.toString());
+        }
     }
 
     private void handleAction(HttpExchange ex, String action) throws IOException {
@@ -214,6 +245,8 @@ public final class WebServer {
 
     private String buildSnapshotJson() {
         List<TagRecord> tags = store.snapshot();
+        ZoneConfig zones = zoneConfig;
+        long snapshotTime = System.currentTimeMillis();
         StringBuilder sb = new StringBuilder(256 + tags.size() * 320);
         sb.append("{\"status\":{");
         Json.field(sb, "connected", source.isConnected()).append(',');
@@ -224,13 +257,15 @@ public final class WebServer {
         Json.field(sb, "uniqueTags", store.uniqueTagCount()).append(',');
         Json.field(sb, "totalReads", store.totalReadCount()).append(',');
         Json.field(sb, "elapsedMs", elapsedMs()).append(',');
-        Json.field(sb, "serverTimeMs", System.currentTimeMillis());
-        sb.append("},\"tags\":[");
+        Json.field(sb, "serverTimeMs", snapshotTime);
+        sb.append("},\"zoneConfig\":").append(zones.json()).append(",\"tags\":[");
         for (int i = 0; i < tags.size(); i++) {
             if (i > 0) {
                 sb.append(',');
             }
             tags.get(i).appendJson(sb);
+            sb.setLength(sb.length()-1);
+            sb.append(",\"zoneInfo\":").append(tags.get(i).zoneInfoJson(zones, snapshotTime)).append('}');
         }
         sb.append("]}");
         return sb.toString();

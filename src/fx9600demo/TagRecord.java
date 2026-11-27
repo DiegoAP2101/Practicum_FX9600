@@ -35,6 +35,18 @@ public final class TagRecord {
     private final short[][] antSamples;
     private final long[] antSeenMs;
 
+    String zoneInfoJson(ZoneConfig cfg, long now) {
+        int best = 0;
+        int rssi = Integer.MIN_VALUE;
+        for (int a=1;a<=MAX_ANTENNA;a++) {
+            if (cfg.zone(a)==0 || antSeenMs[a]==0 || now-antSeenMs[a]>cfg.windowSec*1000) continue;
+            int signal = mode(antSamples[a]);
+            if (signal < cfg.minimum(a)) continue;
+            if (best==0 || signal>rssi) { best=a;rssi=signal; }
+        }
+        return best==0 ? "null" : "{\"zone\":"+cfg.zone(best)+",\"ant\":"+best+",\"rssi\":"+rssi+"}";
+    }
+
     public TagRecord(String epc, String state, short antennaId, long seenCount,
                      short peakRssi, double phaseDeg, short channelIndex,
                      String pcHex, String crcHex, String xpcW1Hex, String xpcW2Hex,

@@ -58,10 +58,10 @@ El simulador genera ~120 lecturas/s (configurable en `config.properties`, `sim.*
 
 - `TagRecord` guarda por antena (1..8) las últimas 20 lecturas de RSSI (se descartan si la antena
   no ve el tag en 2 s); en JSON `antennas:[{id,rssi,samples,lastSeenMs}]` con `rssi` = moda (empate → el más alto).
-- La clasificación se hace en `web/index.html` (`classify`): antenas vistas dentro de la ventana
+- La clasificación se hace en `TagRecord.zoneInfoJson` con `ZoneConfig`: antenas vistas dentro de la ventana
   y con RSSI ≥ mínimo de esa antena; gana la de mayor RSSI. Sin histéresis.
 - Mapa por defecto (plano): 1,3 → Zona 1 · 2,4,5,7 → Zona 2 · 6,8 → Zona 3. Zona, RSSI mínimo
-  y ventana se editan en la página y se guardan en `localStorage` del navegador.
+  y ventana se editan en la página y se guardan en el servidor local mediante `/api/zones`, en `zones.properties`.
 - El simulador usa 8 antenas y 30% de lecturas por la antena vecina (−8 dB) para probar el desempate.
 - Potencia TX por antena: `GET /api/power`, `POST /api/power?ant=N&dbm=X`. Se ajusta al nivel más
   cercano de `ReaderCapabilities.getTransmitPowerLevelValues()` (centésimas de dBm) vía
@@ -99,3 +99,5 @@ independientes `config.mac.properties` y `config.raspberry.properties`.
 y copias con espacios en el nombre. GCP y zonas permanecen en esta rama.
 Pruebas: `sh build.sh`, `javac --release 17 -cp out-linux -d out-linux tests/LlrpSourceTest.java`,
 `.venv/bin/python -m unittest discover -s tests -v`. Hardware pendiente.
+
+`/api/tags` incluye `zoneConfig` y `zoneInfo` por tag. Ambas webs consumen la zona del endpoint; el publicador solo reenvia. `tests/test_zone_endpoint.py` verifica cambios y persistencia con simulador aislado.

@@ -484,8 +484,23 @@
     return JSON.parse(JSON.stringify(DEFAULT_CFG));
   }
 
+  var configWrites = Promise.resolve();
   function saveCfg() {
-    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* solo conveniencia */ }
+    var desired = JSON.parse(JSON.stringify(cfg));
+    var params = new URLSearchParams({windowSec: desired.windowSec});
+    for (var a=1;a<=NUM_ANT;a++) {
+      params.set('zone'+a, desired.ant[a].zone);
+      params.set('min'+a, desired.ant[a].min);
+    }
+    configWrites = configWrites.then(function () {
+      return fetch('/api/zones?' + params, {method:'POST'}).then(function (r) {
+        return r.json().then(function (data) { if (!r.ok) throw new Error(data.error); return data; });
+      }).then(function () {
+        try { localStorage.setItem(CFG_KEY, JSON.stringify(desired)); } catch (e) {}
+        poll();
+      });
+    }).catch(function (err) { showError('No se guardaron los filtros: ' + err.message); });
+    return configWrites;
   }
 
   function buildAntRows() {
@@ -568,27 +583,6 @@
     if (lastData) render(lastData);
   }
 
-  /**
-   * Zona de un tag: entre las antenas que lo vieron dentro de la ventana y cuyo RSSI
-   * pasa el filtro de esa antena, gana la de mayor RSSI. null = sin zona.
-   * ponytail: sin histeresis; si un tag en la frontera parpadea entre zonas, agregar
-   * un margen (cambiar de zona solo si la nueva supera por > 3 dB).
-   */
-  function classify(tag, nowMs) {
-    var best = null;
-    var windowMs = cfg.windowSec * 1000;
-    var ants = tag.antennas || [];
-    for (var i = 0; i < ants.length; i++) {
-      var a = ants[i];
-      var c = cfg.ant[a.id];
-      if (!c || !c.zone) continue;
-      if (nowMs - a.lastSeenMs > windowMs) continue;
-      if (a.rssi < c.min) continue;
-      if (!best || a.rssi > best.rssi) best = { zone: c.zone, ant: a.id, rssi: a.rssi };
-    }
-    return best;
-  }
-
   function renderZoneTable(z, list) {
     document.getElementById("cnt" + z).textContent = list.length;
     var box = document.getElementById("zone" + z);
@@ -619,7 +613,7 @@
           antBest[a.id] = a.rssi;
         }
       });
-      t.zoneInfo = classify(t, nowMs);
+      // zoneInfo viene del mismo endpoint que consume el publicador.
       if (t.zoneInfo) byZone[t.zoneInfo.zone].push(t); else unzoned++;
     });
     ZONES.forEach(function (z) { renderZoneTable(z, byZone[z]); });
@@ -810,8 +804,15 @@
   });
   buildAntRows();
 
-  poll();
-  setInterval(poll, POLL_MS);
+  fetch('/api/zones').then(function (r) {
+    if (!r.ok) throw new Error('Actualiza y recompila el servidor local');
+    return r.json();
+  }).then(function (saved) {
+    if (saved.configured) { cfg = saved; buildAntRows(); }
+    else return saveCfg(); // Migrar una sola vez los ajustes de este navegador.
+  }).catch(function (err) { showError(err.message); }).then(function () {
+    poll(); setInterval(poll, POLL_MS);
+  });
   setInterval(renderClock, 33);
 })();
 </script>

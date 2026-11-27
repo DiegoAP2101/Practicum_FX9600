@@ -13,3 +13,6 @@ capturas/
 .venv/
 __pycache__/
 out-linux/
+
+# Filtros locales persistidos desde la interfaz
+zones.properties

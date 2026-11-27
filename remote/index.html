@@ -241,13 +241,10 @@ async function refresh() {
         const groups = [[], [], [], []];
 
         if (active) for (const tag of snapshot.tags) {
-            const recent = (tag.antennas || []).filter(a => status.serverTimeMs - a.lastSeenMs <= 3000);
-            if (!recent.length) continue;
-            const antenna = recent.filter(a => zones[a.id] && a.rssi >= -70)
-                .sort((a, b) => b.rssi - a.rssi)[0];
-            if (antenna) groups[zones[antenna.id]].push({tag, antenna});
-            else groups[0].push({tag});
+            const zone = tag.zoneInfo?.zone;
+            if (Number.isInteger(zone) && zone >= 1 && zone <= 3) groups[zone].push({tag});
         }
+        if (active && !snapshot.zoneConfig) byId('status').textContent += ' · Actualiza el servidor local para enviar las zonas';
         latestGroups = groups;
         renderDetected();
     } catch {

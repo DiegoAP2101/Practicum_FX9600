@@ -2,9 +2,9 @@
 
 El publicador en Windows consulta Java en localhost:8090 y envía un resumen por
 HTTPS. El sitio muestra el inventario activo y el histórico por EPC. El estado
-se considera vencido después de 10 segundos. La clasificación remota usa el mapa
-predeterminado del proyecto, con ventana de 3 segundos y RSSI mínimo de -70 dBm.
-Los cambios locales del navegador no se replican en esta versión.
+se considera vencido después de 10 segundos. Overview usa exclusivamente `tag.zoneInfo` recibido del servidor local.
+No recalcula zonas ni aplica limites propios de tiempo o RSSI. Los ajustes de
+la interfaz local se guardan mediante `/api/zones` y se aplican en `/api/tags`.
 
 ## Configuración de Cloud Run
 
@@ -103,8 +103,21 @@ revierte todos los objetos de prueba. Requiere las dependencias de remote.
 ## Overview: objetos registrados
 
 El plano muestra solo EPC asignados a objetos activos del catalogo compartido,
-con señal reciente y zona estimada. No hay panel de tags sin asignar. Cada
+con zona asignada por el endpoint local. No hay panel de tags sin asignar. Cada
 indicador lleva el nombre del objeto y abre el historico de su EPC al pulsarlo.
 Los nodos se conservan entre actualizaciones y sus posiciones transicionan en
 850 ms; se respeta prefers-reduced-motion. La animacion representa cambios de
 zona estimada, no coordenadas ni un recorrido fisico medido.
+
+## Actualizacion del servidor local para zonas compartidas
+
+Detener el programa local y actualizar la rama. En Windows ejecutar `build.bat`
+y despues `run.bat`, recargar localhost:8090 y verificar los ajustes. La primera
+vez se migran los filtros de ese navegador al servidor; despues se conservan en
+`zones.properties` (archivo local excluido de Git). El publicador existente
+reenvia `zoneConfig` y `zoneInfo` sin cambios; no requiere ajustes de credenciales.
+Sin `zoneInfo`, Overview solicita actualizar el servidor y no inventa una zona.
+Un `zoneInfo: null` significa sin zona y no se dibuja en el mapa. La caducidad
+del enlace con el publicador sigue siendo independiente de los filtros RFID.
+El historico conserva su estimacion sobre lecturas crudas; no representa una
+reproduccion de configuraciones de zona pasadas.
