@@ -24,3 +24,6 @@ CREATE TABLE IF NOT EXISTS rfid_live (
     payload jsonb NOT NULL,
     received_at timestamptz NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS rfid_readings_time_event_idx
+    ON public.rfid_readings (pc_time DESC, event_id DESC);

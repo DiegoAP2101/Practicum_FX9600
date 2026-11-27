@@ -737,7 +737,7 @@
         + '<td class="num">' + fmtInt(t.seenCount) + "</td>"
         + '<td class="num"><span class="rssi-cell"><span class="rssi-bar"><i style="width:'
             + rssiPercent(t.peakRssi) + '%"></i></span>' + t.peakRssi + "</span></td>"
-        + '<td class="num">' + t.phaseDeg.toFixed(2) + "</td>"
+        + '<td class="num">' + (t.phaseDeg == null ? '—' : t.phaseDeg.toFixed(2)) + "</td>"
         + '<td class="num">' + t.channelIndex + "</td>"
         + "<td>" + esc(t.pc) + "</td>"
         + "<td>" + esc(t.crc) + "</td>"

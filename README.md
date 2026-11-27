@@ -14,6 +14,35 @@ una PC local se conecta a la lectora, concentra los datos y los expone por HTTP/
                                          └─────────────────────────────┘
 ```
 
+## Windows, Mac y Raspberry Pi
+
+Esta rama incluye dos adaptadores para la misma web, zonas y CSV:
+Windows usa el SDK Zebra; macOS y Raspberry Pi usan Java + Python/sllurp por LLRP.
+La computadora que ejecuta el programa se conecta directamente a la FX9600 por red.
+La Raspberry no es necesaria si el programa se ejecuta en la Mac.
+
+En macOS, con Java 17 o superior y Python 3, desde esta carpeta:
+
+```sh
+python3 -m venv .venv # solo si no existe
+.venv/bin/python -m pip install -r bridge/requirements.txt
+sh run-mac.sh --sim # prueba sin lectora; Ctrl+C para terminar
+sh run-mac.sh       # lectora real
+```
+
+Abre http://localhost:8090 y pulsa Iniciar. Antes de conectar la lectora real,
+revisa `reader.ip` y `reader.antennas` en `config.mac.properties`; el valor inicial
+habilita solo la antena 1. Cierra otros clientes que controlen la misma lectora.
+El puente limpia las especificaciones LLRP al conectar y requiere uso exclusivo.
+Windows conserva `build.bat` y `run.bat`; Raspberry usa `sh run-pi.sh`.
+Consulta [los detalles y limitaciones de LLRP](RASPBERRY_PI.md).
+
+GCP conserva su publicador y sincronizador: son procesos independientes del
+adaptador. En Mac se ejecuta `.venv/bin/python remote/publish.py` para publicar
+el estado de la aplicación local usando `.env`. El histórico sigue requiriendo
+el sincronizador de persistencia. La integración GCP con hardware queda pendiente
+de validación. LLRP no entrega fase, XPC ni eventos de visibilidad de Zebra.
+
 ## Requisitos
 
 - Windows con **JDK** (probado con Temurin 21).

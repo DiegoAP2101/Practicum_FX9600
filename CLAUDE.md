@@ -88,3 +88,14 @@ El simulador genera ~120 lecturas/s (configurable en `config.properties`, `sim.*
 ## Consola de la lectora
 
 `http://<reader.ip>` — usuario `admin`, password de fábrica `change`.
+
+## Adaptador portable integrado
+
+Mac: `sh run-mac.sh`; Raspberry: `sh run-pi.sh`; ambos aceptan `--sim`.
+Java 17+ y `.venv/bin/python` con `bridge/requirements.txt`. Configuraciones
+independientes `config.mac.properties` y `config.raspberry.properties`.
+`LlrpSource` usa el puente Python/sllurp; `ZebraSource` se carga por reflexion.
+`build.bat` debe compilar explicitamente ZebraSource. `build.sh` excluye el SDK
+y copias con espacios en el nombre. GCP y zonas permanecen en esta rama.
+Pruebas: `sh build.sh`, `javac --release 17 -cp out-linux -d out-linux tests/LlrpSourceTest.java`,
+`.venv/bin/python -m unittest discover -s tests -v`. Hardware pendiente.

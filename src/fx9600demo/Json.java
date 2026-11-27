@@ -18,7 +18,7 @@ final class Json {
     }
 
     static StringBuilder field(StringBuilder sb, String name, double value) {
-        sb.append('"').append(name).append("\":").append(value);
+        sb.append('"').append(name).append("\":").append(Double.isFinite(value) ? Double.toString(value) : "null");
         return sb;
     }
 

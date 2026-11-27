@@ -50,3 +50,24 @@ la lectora real. La vista remota abre con usuario viewer y su contraseña.
 Para el histórico, ejecuta también el sincronizador descrito en
 [persistencia](../persistence/README.md) y activa CSV durante el inventario.
 Al detenerlo, confirma que una búsqueda del EPC recupera las filas de la captura.
+
+## Plano e histórico
+
+El plano superior esquemático aparece durante un inventario activo con señal
+reciente. Cada EPC se muestra dentro de la zona de su antena más fuerte, sin
+asignarle coordenadas físicas. Pulsa un EPC para consultarlo en el histórico.
+
+El histórico acepta intervalos de hasta siete días y pagina de 100 en 100.
+Con el EPC vacío consulta todos los tags. Con un EPC muestra además una secuencia
+estimada de zonas por lectora y sesión, a partir de la lectura más fuerte de
+cada intervalo de tres segundos. Un intervalo sin detecciones inicia otro
+tramo. El histórico requiere capturas sincronizadas y no conserva la zona
+calculada en vivo.
+
+En instalaciones existentes aplica el índice `rfid_readings_time_event_idx`
+al final de `persistence/schema.sql` para acelerar el filtro sin EPC.
+
+El fondo `lab-plan.webp` se proyectó desde el GLB del laboratorio con corte
+horizontal a 2.13 m sobre el piso. La vista usa Y de MATLAB hacia la derecha
+y X hacia abajo, relativos a ESQUINA. Las divisiones quedan en Y=2.65 y
+Y=6.27 m. Se muestran los cuatro pares en el orden del script MATLAB.

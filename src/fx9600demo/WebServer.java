@@ -155,10 +155,13 @@ public final class WebServer {
                 Json.field(sb, "min", levels.length == 0 ? 0 : levels[0] / 100.0).append(',');
                 Json.field(sb, "max", levels.length == 0 ? 0 : levels[levels.length - 1] / 100.0).append(',');
                 sb.append("\"antennas\":[");
+                boolean firstAntenna = true;
                 for (int a = 1; a < powers.length; a++) {
-                    if (a > 1) {
+                    if (powers[a] < 0) continue; // Puerto no habilitado en el backend LLRP
+                    if (!firstAntenna) {
                         sb.append(',');
                     }
+                    firstAntenna = false;
                     sb.append('{');
                     Json.field(sb, "id", a).append(',');
                     Json.field(sb, "dbm", powers[a] / 100.0);
@@ -169,7 +172,7 @@ public final class WebServer {
                 String q = ex.getRequestURI().getQuery();
                 int ant = Integer.parseInt(queryParam(q, "ant"));
                 double dbm = Double.parseDouble(queryParam(q, "dbm"));
-                if (ant < 1 || ant > TagRecord.MAX_ANTENNA || Double.isNaN(dbm)) {
+                if (ant < 1 || ant > TagRecord.MAX_ANTENNA || !Double.isFinite(dbm)) {
                     throw new IllegalArgumentException("Antena o potencia invalida");
                 }
                 int applied = source.setAntennaPower(ant, (int) Math.round(dbm * 100));
