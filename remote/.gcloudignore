@@ -2,6 +2,7 @@
 !Dockerfile
 !requirements.txt
 !app.py
+!automatic_history.py
 !index.html
 
 !lab-plan.webp

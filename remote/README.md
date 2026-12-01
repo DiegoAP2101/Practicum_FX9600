@@ -47,9 +47,37 @@ tienen prioridad sobre el archivo. Comparte únicamente el token con la persona
 que publica las lecturas, por un canal privado. Prueba primero con el simulador, después con
 la lectora real. La vista remota abre con usuario viewer y su contraseña.
 
-Para el histórico, ejecuta también el sincronizador descrito en
-[persistencia](../persistence/README.md) y activa CSV durante el inventario.
-Al detenerlo, confirma que una búsqueda del EPC recupera las filas de la captura.
+El histórico se guarda automáticamente en `rfid_readings` al recibir publicaciones
+activas en `/api/live`, sin activar CSV ni ejecutar `persistence/sync.py`.
+Antes de desplegar, aplicar `persistence/migrations/002_automatic_history.sql`
+como propietario de la base: concede INSERT a `rfid_web`.
+
+Se guarda una muestra por EPC cada 5 segundos como máximo, en una transacción
+por lote. El checkpoint en `rfid_live` y un bloqueo transaccional coordinan
+instancias y reinicios. Los IDs deterministas evitan duplicados al reintentar.
+Solo se incluyen tags vistos en los últimos 10 segundos del reloj local, con
+inventario conectado y activo; no se convierten tags viejos en lecturas nuevas.
+`RFID_READER_ID` identifica la lectora (predeterminado `fx9600-anahuac`). Esta
+vista sigue soportando una sola lectora/publicador, igual que `rfid_live`.
+
+Las filas automáticas tienen `state=AutoSnapshot`; `reads` es el contador
+acumulado del tag, no el incremento del intervalo. `session_id` agrupa la vida
+observada del EPC desde `firstSeenMs`, no una sesión global de inventario.
+No son lecturas crudas ni una reproducción exacta del recorrido. El CSV sigue
+siendo opcional para análisis detallados; sincronizarlo añade lecturas crudas
+además de las muestras automáticas.
+
+Histórico carga la última hora al abrirse y se actualiza cada 10 segundos.
+Buscar un intervalo o cambiar de página pausa la actualización; la casilla
+permite retomarla. No se consulta automáticamente con la pestaña oculta.
+
+Mantener `publish.py` ejecutándose y el inventario activo. Los periodos sin
+envíos a GCP no se recuperan: esta versión no añade una cola local. Tampoco
+borra datos antiguos automáticamente. Con 100 tags continuamente activos,
+el máximo nominal es 20 filas/s; ajustar frecuencia/capacidad si crece la carga.
+Cloud Run conserva el límite existente de una instancia y cuatro threads.
+
+Validación: `python -m unittest discover -s tests -p 'test_automatic_history.py'`.
 
 ## Plano e histórico
 
@@ -121,3 +149,20 @@ Un `zoneInfo: null` significa sin zona y no se dibuja en el mapa. La caducidad
 del enlace con el publicador sigue siendo independiente de los filtros RFID.
 El historico conserva su estimacion sobre lecturas crudas; no representa una
 reproduccion de configuraciones de zona pasadas.
+
+## Búsqueda y recorrido individual en Histórico
+
+El campo Producto o EPC busca coincidencias parciales sin distinguir mayúsculas.
+La búsqueda por nombre utiliza la asignación vigente en la fecha de la lectura,
+incluyendo activos dados de baja. El parámetro `q` de `/api/history` aplica este
+filtro; `epc` sigue permitiendo restringir una etiqueta exacta.
+
+El switch Lecturas / Recorrido individual conserva el intervalo consultado.
+La vista individual ofrece hasta 200 EPC encontrados en todo el intervalo
+(independientemente de la página de lecturas); acotar la búsqueda si se supera
+ese límite. Al seleccionar una etiqueta se puede avanzar por sus detecciones
+con el deslizador, las flechas o la lista de eventos. El plano representa zonas
+estimadas, sin interpolar posiciones físicas ni conectar tramos sin detecciones.
+La animación del switch respeta la preferencia de movimiento reducido.
+
+Validación de API: `python -m unittest discover -s tests -p 'test_history_search.py'`.

@@ -134,6 +134,23 @@ th,td{border-bottom:1px solid var(--line)}
 .marker-label{max-width:100%;box-sizing:border-box;padding:3px 7px;border-radius:6px;background:#fffffff0;box-shadow:0 1px 4px #18203515;color:#202739;font:500 clamp(10px,1vw,13px)/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere;text-align:center}
 .object-marker:hover,.object-marker:focus-visible{z-index:2}.object-marker:hover .marker-dot{background:#0071e3}
 @media(prefers-reduced-motion:reduce){#object-markers .object-marker{transition:none}}
+
+.history-mode{display:flex;align-items:center;gap:12px;margin:-8px 0 24px;color:#777}
+.history-switch{width:48px;height:28px;border:0;border-radius:20px;padding:3px;background:#dedee3;transition:background .25s}
+.history-switch[aria-checked="true"]{background:#202020}
+.history-switch span{display:block;width:22px;height:22px;border-radius:50%;background:white;box-shadow:0 1px 4px #0002;transform:translateX(0)}
+.history-switch[aria-checked="true"] span{transform:translateX(20px)}
+.history-switch.to-route span{animation:stretch-right .42s both}
+.history-switch.to-table span{animation:stretch-left .42s both}
+@keyframes stretch-right{0%{transform:translateX(0) scale(1)}45%{transform:translateX(10px) scale(1.35,.75)}75%{transform:translateX(21px) scale(.9,1.1)}100%{transform:translateX(20px) scale(1)}}
+@keyframes stretch-left{0%{transform:translateX(20px) scale(1)}45%{transform:translateX(10px) scale(1.35,.75)}75%{transform:translateX(-1px) scale(.9,1.1)}100%{transform:translateX(0) scale(1)}}
+#individual-panel{margin:24px 0}#tag-choice{max-width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;background:white;color:#414141}
+#route-map{max-width:900px;margin-top:18px}#route-marker{position:absolute;top:48%;transform:translate(-50%,-50%);background:#202739;color:white;padding:8px 12px;border:3px solid white;border-radius:20px;box-shadow:0 2px 8px #0003}
+.route-controls{display:flex;align-items:center;gap:12px;margin-top:16px;max-width:900px}.route-controls input{flex:1;min-width:40px}.route-controls button{flex-shrink:0}
+#route .route-step{color:#414141;background:#f6f6f7;border:0;text-align:left}#route .route-step[aria-current="step"]{background:#202739;color:white}
+#route{max-height:260px;overflow:auto}#route-position{line-height:1.6;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.history-switch,.history-switch span{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
 </style>
 <header class="appbar"><button id="menu" type="button" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span id="page-title">Overview</span><span class="app-label">Laboratorio RFID</span></header>
 <dialog id="navigation" aria-label="Navegación">
@@ -169,19 +186,29 @@ th,td{border-bottom:1px solid var(--line)}
 </section>
 <section id="historical" class="screen" hidden>
 <h2>Historial de lecturas</h2>
+<div class="history-mode"><span>Lecturas</span><button id="history-mode" class="history-switch" type="button" role="switch" aria-checked="false" aria-label="Ver recorrido individual" aria-controls="individual-panel history-table"><span aria-hidden="true"></span></button><span>Recorrido individual</span></div>
 <form id="search">
 <label>Desde <input type="datetime-local" id="from" required></label>
 <label>Hasta <input type="datetime-local" id="to" required></label>
-<label>EPC (opcional) <input id="epc" maxlength="128" autocomplete="off"></label>
+<label>Producto o EPC <input id="epc" maxlength="128" autocomplete="off" placeholder="Buscar por nombre o EPC"></label>
 <button>Buscar</button>
 </form>
+<label><input type="checkbox" id="auto-history" checked> Actualizar automáticamente (última hora)</label>
+<p>Guardado automático cada 5 s durante el inventario. Son muestras; el contador de lecturas es acumulado.</p>
 <p id="result" role="status"></p>
+<div id="individual-panel" hidden>
+<label for="tag-choice">Etiqueta del intervalo</label>
+<select id="tag-choice"><option value="">Selecciona un tag</option></select>
+<p id="tag-hint">Busca un producto o EPC y selecciona una etiqueta para ver su recorrido.</p>
 <div id="trajectory" hidden>
-<h3>Recorrido estimado por zonas</h3>
-<p id="route-info"></p>
-<ol id="route" class="route"></ol>
-</div>
-<table><thead><tr><th>Fecha</th><th>EPC</th><th>Antena</th><th>RSSI</th><th>Lecturas</th><th>Lectora</th></tr></thead><tbody id="history"></tbody></table>
+<h3>Recorrido estimado por zonas</h3><p id="route-info"></p>
+<div id="route-map" class="map" aria-label="Ubicación estimada de la detección seleccionada">
+<div class="zone"><h3>Zona 1</h3></div><div class="zone"><h3>Zona 2</h3></div><div class="zone"><h3>Zona 3</h3></div>
+<div id="route-marker" hidden></div></div>
+<div class="route-controls"><button id="route-prev" type="button" aria-label="Detección anterior">←</button><input id="route-slider" type="range" min="0" max="0" value="0" aria-label="Detección del recorrido"><button id="route-next" type="button" aria-label="Detección siguiente">→</button></div>
+<p id="route-position" role="status"></p><ol id="route" class="route"></ol>
+</div></div>
+<table id="history-table"><thead><tr><th>Fecha</th><th>EPC</th><th>Antena</th><th>RSSI</th><th>Lecturas</th><th>Lectora</th></tr></thead><tbody id="history"></tbody></table>
 <p id="paging" hidden><button id="previous">Anterior</button> <button id="next">Siguiente</button></p>
 </section>
 <section id="objects" class="screen" hidden>
@@ -267,9 +294,52 @@ byId('from').value = localInput(new Date(now - 3600000));
 let filters;
 let page = 0;
 let requestNumber = 0;
+let historyBusy = false;
+let individualMode = false;
+let routeRows = [];
+let selectedEpc = '';
+let historyHasPaging = false;
+function syncHistoryMode() {
+    byId('history-mode').setAttribute('aria-checked', String(individualMode));
+    byId('individual-panel').hidden = !individualMode;
+    byId('history-table').hidden = individualMode;
+    byId('paging').hidden = individualMode || !historyHasPaging;
+}
+byId('history-mode').onclick = () => {
+    individualMode = !individualMode;
+    byId('history-mode').className = 'history-switch ' + (individualMode ? 'to-route' : 'to-table');
+    syncHistoryMode();
+    if (filters) search(0, true);
+};
+function showRouteStep(index) {
+    if (!routeRows.length) return;
+    index = Math.max(0, Math.min(routeRows.length - 1, index));
+    const [ts, antenna, reader, session, gap] = routeRows[index];
+    const zone = zones[antenna];
+    byId('route-slider').value = index;
+    byId('route-marker').hidden = false;
+    byId('route-marker').style.left = [0, 12.065, 40.615, 78.55][zone] + '%';
+    byId('route-marker').textContent = 'Zona ' + zone;
+    byId('route-position').textContent = `${index + 1} / ${routeRows.length} · ${formatTime(ts)} · Antena ${antenna} · ${reader}${gap ? ' · Inicio de tramo' : ''}`;
+    byId('route-prev').disabled = index === 0;
+    byId('route-next').disabled = index === routeRows.length - 1;
+    for (const [i, button] of [...byId('route').querySelectorAll('button')].entries()) {
+        if (i === index) button.setAttribute('aria-current', 'step');
+        else button.removeAttribute('aria-current');
+    }
+}
+byId('route-slider').oninput = event => showRouteStep(Number(event.target.value));
+byId('route-prev').onclick = () => showRouteStep(Number(byId('route-slider').value) - 1);
+byId('route-next').onclick = () => showRouteStep(Number(byId('route-slider').value) + 1);
+byId('tag-choice').onchange = () => {
+    selectedEpc = byId('tag-choice').value;
+    byId('auto-history').checked = false;
+    search(0, true);
+};
 
 async function search(target, resetRoute = false) {
     const number = ++requestNumber;
+    historyBusy = true;
     byId('result').textContent = 'Buscando…';
     byId('paging').hidden = true;
     if (resetRoute) {
@@ -277,46 +347,76 @@ async function search(target, resetRoute = false) {
         byId('trajectory').hidden = true;
     }
     try {
-        const params = new URLSearchParams({...filters, page: target});
+        const params = new URLSearchParams({...filters, epc: individualMode ? selectedEpc : '', page: target});
         const data = await get('/api/history?' + params);
         if (number !== requestNumber) return;
         page = target;
+        if (!params.get('epc')) {
+            const candidates = data.candidates || [];
+            byId('tag-choice').replaceChildren(new Option('Selecciona un tag', ''), ...candidates.map(tag => new Option((tag.name ? tag.name + ' · ' : '') + tag.epc, tag.epc)));
+            if (!candidates.some(tag => tag.epc === selectedEpc)) selectedEpc = candidates.length === 1 ? candidates[0].epc : '';
+            byId('tag-choice').value = selectedEpc;
+            byId('tag-hint').textContent = data.candidates_truncated ? 'Se muestran 200 etiquetas. Acota el nombre o el intervalo.' : candidates.length ? 'Selecciona una etiqueta para consultar sus detecciones en el plano.' : 'Sin etiquetas para esta búsqueda e intervalo.';
+            if (individualMode && selectedEpc) { search(0, true); return; }
+        }
         render('history', data.rows.map(([ts, epc, antenna, rssi, reads, reader], i) => [formatTime(ts), data.asset_names?.[i] ? data.asset_names[i] + ' · ' + epc : epc, antenna, rssi, reads, reader]));
-        byId('result').textContent = data.rows.length ? 'Página ' + (page + 1) : 'Sin lecturas en ese intervalo';
-        byId('paging').hidden = !data.more && page === 0;
+        byId('result').textContent = data.rows.length ? (individualMode ? (selectedEpc ? 'Etiqueta ' + selectedEpc : 'Selecciona una etiqueta del intervalo') : 'Página ' + (page + 1)) : 'Sin lecturas en ese intervalo';
+        historyHasPaging = data.more || page > 0;
+        syncHistoryMode();
         byId('previous').disabled = page === 0;
         byId('next').disabled = !data.more;
-        if (resetRoute && filters.epc) {
+        if (resetRoute && individualMode && selectedEpc) {
+            routeRows = data.route;
             byId('trajectory').hidden = false;
+            byId('route-map').hidden = !routeRows.length;
+            document.querySelector('.route-controls').hidden = !routeRows.length;
+            byId('route-position').textContent = '';
+            byId('route-slider').max = Math.max(0, routeRows.length - 1);
             byId('route-info').textContent = data.route.length ?
-                'Antena con mayor RSSI en intervalos de 3 s. Los saltos indican periodos sin detección o el inicio de otra sesión.'
+                'Antena con mayor RSSI en intervalos de 3 s. El histórico automático contiene muestras cada 5 s; los saltos entre muestras no prueban una ausencia física.'
                 + (data.route_truncated ? ' Se muestran los primeros 500 cambios.' : '') :
                 'Sin lecturas suficientes para estimar zonas.';
-            byId('route').replaceChildren(...data.route.map(([ts, antenna, reader, session, gap]) => {
+            byId('route').replaceChildren(...data.route.map(([ts, antenna, reader, session, gap], index) => {
                 const item = document.createElement('li');
-                item.textContent = (gap ? 'Inicio de tramo · ' : '') + 'Zona ' + zones[antenna];
+                const button = document.createElement('button'); button.type = 'button'; button.className = 'route-step';
+                button.onclick = () => showRouteStep(index);
+                button.textContent = (gap ? 'Inicio de tramo · ' : '') + 'Zona ' + zones[antenna];
                 const caption = document.createElement('small');
                 caption.textContent = formatTime(ts) + ' · Antena ' + antenna + ' · ' + reader;
                 item.title = 'Sesión ' + session;
-                item.append(caption);
+                button.append(caption); item.append(button);
                 return item;
             }));
+            showRouteStep(0);
         }
     } catch (error) {
         if (number === requestNumber) byId('result').textContent = error.message;
-    }
+    } finally { if (number === requestNumber) historyBusy = false; }
 }
 byId('search').addEventListener('submit', event => {
     event.preventDefault();
+    byId('auto-history').checked = false;
+    selectedEpc = '';
     filters = {
         from: new Date(byId('from').value).toISOString(),
         to: new Date(byId('to').value).toISOString(),
-        epc: byId('epc').value.trim()
+        q: byId('epc').value.trim()
     };
     search(0, true);
 });
-byId('previous').onclick = () => search(page - 1);
-byId('next').onclick = () => search(page + 1);
+byId('previous').onclick = () => { byId('auto-history').checked = false; search(page - 1); };
+byId('next').onclick = () => { byId('auto-history').checked = false; search(page + 1); };
+function refreshHistory() {
+    if (document.hidden || byId('historical').hidden || !byId('auto-history').checked || historyBusy) return;
+    const end = new Date();
+    const start = new Date(end.getTime() - 3600000);
+    byId('from').value = localInput(start);
+    byId('to').value = localInput(end);
+    filters = {from: start.toISOString(), to: end.toISOString(), q: byId('epc').value.trim()};
+    search(0, true);
+}
+byId('auto-history').onchange = refreshHistory;
+setInterval(refreshHistory, 10000);
 let adminAuthorization = '';
 let editingAsset = null;
 let catalog = new Map();
@@ -333,6 +433,7 @@ function showView(view) {
     }
     byId('page-title').textContent = {overview: 'Overview', historical: 'Histórico', objects: 'Objetos'}[view];
     if (mobileNavigation.matches) closeNavigation();
+    if (view === 'historical') refreshHistory();
 }
 function closeNavigation() {
     if (byId('navigation').open) byId('navigation').close();
@@ -398,7 +499,7 @@ function renderDetected() {
                 const label = document.createElement('span'); label.className = 'marker-label';
                 marker.append(dot, label);
                 marker.onclick = () => {
-                    showView('historical'); byId('epc').value = epc; byId('search').requestSubmit();
+                    individualMode = true; syncHistoryMode(); showView('historical'); byId('epc').value = epc; byId('search').requestSubmit();
                 };
                 mapMarkers.set(epc, marker);
                 byId('object-markers').append(marker);

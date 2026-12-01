@@ -3,10 +3,10 @@ import os
 from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 from assets import install
+from automatic_history import samples, persist_live
 
 import psycopg
 from flask import Flask, Response, jsonify, request, send_from_directory
-from psycopg.types.json import Jsonb
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024
@@ -75,12 +75,12 @@ def live():
         payload = request.get_json()
         if not isinstance(payload, dict) or not isinstance(payload.get('status'), dict) or not isinstance(payload.get('tags'), list):
             return '', 400
+        try:
+            rows = samples(payload)
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
+            return jsonify(error='Formato de lecturas inválido'), 400
         with database() as conn:
-            conn.execute("""
-                INSERT INTO rfid_live (id, payload, received_at) VALUES (1, %s, now())
-                ON CONFLICT (id) DO UPDATE SET payload = excluded.payload,
-                    received_at = excluded.received_at
-            """, (Jsonb(payload),))
+            persist_live(conn, payload, rows)
         return '', 204
     with database() as conn:
         row = conn.execute('SELECT payload, received_at, now() - received_at > interval \'10 seconds\' FROM rfid_live WHERE id=1').fetchone()
@@ -92,6 +92,7 @@ def live():
 @app.get('/api/history')
 def history():
     epc = request.args.get('epc', '').strip().upper()
+    query = request.args.get('q', '').strip()
     try:
         start = datetime.fromisoformat(request.args['from'])
         end = datetime.fromisoformat(request.args['to'])
@@ -102,6 +103,8 @@ def history():
             raise ValueError
     except (KeyError, ValueError):
         return jsonify(error='Selecciona un intervalo válido de hasta 7 días'), 400
+    if len(query) > 128:
+        return jsonify(error='Búsqueda demasiado larga'), 400
     if len(epc) > 128:
         return jsonify(error='EPC demasiado largo'), 400
 
@@ -110,7 +113,25 @@ def history():
     if epc:
         filters += ' AND epc = %s'
         params += (epc,)
+    if query:
+        filters += ''' AND (strpos(lower(r.epc), lower(%s)) > 0 OR EXISTS (
+            SELECT 1 FROM public.asset_tags t JOIN public.assets a ON a.id=t.asset_id
+            WHERE t.epc=r.epc AND t.assigned_at<=r.pc_time
+              AND (t.unassigned_at IS NULL OR t.unassigned_at>r.pc_time)
+              AND strpos(lower(a.name), lower(%s)) > 0))'''
+        params += (query, query)
     with database() as conn:
+        candidates = conn.execute(f'''
+            SELECT r.epc, max(assigned.name)
+            FROM public.rfid_readings r
+            LEFT JOIN LATERAL (
+                SELECT a.name FROM public.asset_tags t JOIN public.assets a ON a.id=t.asset_id
+                WHERE t.epc=r.epc AND t.assigned_at<=r.pc_time
+                  AND (t.unassigned_at IS NULL OR t.unassigned_at>r.pc_time)
+                ORDER BY t.assigned_at DESC LIMIT 1
+            ) assigned ON true
+            {filters} GROUP BY r.epc ORDER BY r.epc LIMIT 201
+        ''', params).fetchall()
         rows = conn.execute(f"""
             SELECT pc_time, epc, antenna, rssi_dbm, reads, reader_id, assigned.name
             FROM public.rfid_readings r
@@ -132,7 +153,7 @@ def history():
                         reader_id, session_id, bucket, pc_time, antenna, rssi_dbm
                     FROM (
                         SELECT *, date_bin('3 seconds', pc_time, '1970-01-01 UTC'::timestamptz) AS bucket
-                        FROM public.rfid_readings {filters}
+                        FROM public.rfid_readings r {filters}
                           AND antenna BETWEEN 1 AND 8 AND rssi_dbm >= -70
                     ) readings
                     ORDER BY reader_id, session_id, bucket, rssi_dbm DESC, antenna, pc_time
@@ -153,6 +174,8 @@ def history():
     return jsonify(
         rows=[[row[0].isoformat(), *row[1:6]] for row in rows[:100]],
         asset_names=asset_names,
+        candidates=[dict(epc=row[0], name=row[1]) for row in candidates[:200]],
+        candidates_truncated=len(candidates) > 200,
         more=len(rows) > 100,
         route=[[ts.isoformat(), antenna, reader, str(session), gap]
                for ts, antenna, reader, session, gap in route[:500]],

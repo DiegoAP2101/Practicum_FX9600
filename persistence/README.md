@@ -1,5 +1,9 @@
 # Persistencia en Cloud SQL para PostgreSQL
 
+El histórico de la vista GCP ahora se guarda automáticamente desde el publicador
+(ver [vista remota](../remote/README.md)). Este sincronizador CSV es opcional
+y conserva las lecturas crudas para análisis detallado.
+
 La aplicación en Windows guarda las capturas activas como `.csv.part`. Al pulsar Detener
 las publica como `.csv`. El sincronizador puede ejecutarse en paralelo y
 sube las capturas cerradas cada 10 segundos. Si falla la red, conserva los
