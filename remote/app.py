@@ -1,3 +1,4 @@
+import json
 import hmac
 import os
 from datetime import datetime, timedelta
@@ -133,7 +134,7 @@ def history():
             {filters} GROUP BY r.epc ORDER BY r.epc LIMIT 201
         ''', params).fetchall()
         rows = conn.execute(f"""
-            SELECT pc_time, epc, antenna, rssi_dbm, reads, reader_id, assigned.name
+            SELECT pc_time, epc, antenna, rssi_dbm, reads, reader_id, assigned.name, r.state
             FROM public.rfid_readings r
             LEFT JOIN LATERAL (
                 SELECT a.name FROM public.asset_tags t JOIN public.assets a ON a.id=t.asset_id
@@ -146,7 +147,18 @@ def history():
         """, (*params, page * 100)).fetchall()
         asset_names = [row[6] for row in rows[:100]]
         route = []
+        events = []
         if epc and page == 0:
+            events = conn.execute("""
+                (SELECT pc_time, state, antenna, reader_id, session_id FROM public.rfid_readings
+                 WHERE epc=%s AND pc_time >= %s AND pc_time < %s
+                   AND state LIKE 'ZoneEvent:%%' ORDER BY pc_time, event_id LIMIT 502)
+                UNION ALL
+                (SELECT pc_time, state, antenna, reader_id, session_id FROM public.rfid_readings
+                 WHERE epc=%s AND pc_time < %s AND state LIKE 'ZoneEvent:%%'
+                 ORDER BY pc_time DESC, event_id DESC LIMIT 1)
+                ORDER BY pc_time
+            """, (epc, start, end, epc, start)).fetchall()
             route = conn.execute(f"""
                 WITH strongest AS (
                     SELECT DISTINCT ON (reader_id, session_id, bucket)
@@ -155,6 +167,7 @@ def history():
                         SELECT *, date_bin('3 seconds', pc_time, '1970-01-01 UTC'::timestamptz) AS bucket
                         FROM public.rfid_readings r {filters}
                           AND antenna BETWEEN 1 AND 8 AND rssi_dbm >= -70
+                          AND state NOT LIKE 'ZoneEvent:%%'
                     ) readings
                     ORDER BY reader_id, session_id, bucket, rssi_dbm DESC, antenna, pc_time
                 ), transitions AS (
@@ -174,6 +187,11 @@ def history():
     return jsonify(
         rows=[[row[0].isoformat(), *row[1:6]] for row in rows[:100]],
         asset_names=asset_names,
+        states=[row[7] for row in rows[:100]],
+        zone_events=[dict(time=ts.isoformat(), antenna=antenna, reader=reader,
+                         session=str(session), baseline=ts < start, **json.loads(state[len('ZoneEvent:'):]))
+                     for ts, state, antenna, reader, session in events[:501]],
+        zone_events_truncated=len(events) > 501,
         candidates=[dict(epc=row[0], name=row[1]) for row in candidates[:200]],
         candidates_truncated=len(candidates) > 200,
         more=len(rows) > 100,

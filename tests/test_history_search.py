@@ -38,7 +38,7 @@ class HistorySearchTests(unittest.TestCase):
     def test_individual_route_keeps_time_name_and_epc_filters(self):
         ts = datetime(2026, 12, 1, 10, tzinfo=timezone.utc)
         response, conn = self.request({'q': 'Multímetro', 'epc': 'abc'}, [
-            [('ABC', 'Multímetro')], [(ts, 'ABC', 1, -50, 3, 'reader', 'Multímetro')],
+            [('ABC', 'Multímetro')], [(ts, 'ABC', 1, -50, 3, 'reader', 'Multímetro', 'AutoSnapshot')], [],
             [(ts, 1, 'reader', 'session', True)]])
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json['route'][0][1], 1)

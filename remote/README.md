@@ -167,3 +167,29 @@ estimadas, sin interpolar posiciones físicas ni conectar tramos sin detecciones
 La animación del switch respeta la preferencia de movimiento reducido.
 
 Validación de API: `python -m unittest discover -s tests -p 'test_history_search.py'`.
+
+## Eventos de zona para el recorrido
+
+Además de las muestras de cinco segundos, cada publicación compara `zoneInfo`
+con el último estado guardado. Registra entrada (`enter`), cambio (`change`) y
+pérdida de zona asignada (`lost`) sin esperar al siguiente muestreo. Se utiliza
+la zona del servidor local, incluso si cambia la asignación antena/zona.
+Una pérdida significa falta de zona válida (también puede ser inventario detenido,
+etiqueta ausente o vencida), no una salida física demostrada.
+
+Los eventos usan la tabla existente `rfid_readings`: `state` contiene el prefijo
+`ZoneEvent:` y JSON con `kind`, `previous_zone` y `zone`. `pc_time` es el instante
+de observación del servidor local; los contadores siguen siendo acumulados.
+No hace falta migración. `_zone_states` en `rfid_live` es un checkpoint interno:
+se ignora cualquier valor enviado por el cliente y se confirma en la misma
+transacción que los eventos, bajo bloqueo. Los reenvíos o snapshots atrasados
+no revierten el estado. Tras una interrupción de más de diez segundos, la
+siguiente zona se registra como entrada, sin inferir una transición continua.
+
+`/api/history` devuelve `zone_events` y el último evento anterior al intervalo
+como referencia explícita (`baseline`). El mapa prioriza estos eventos y muestra
+su zona guardada; una pérdida oculta el marcador. La columna Evento distingue
+estos registros de las lecturas. Sin eventos disponibles se mantiene la estimación
+anterior por RSSI, identificada como histórico anterior. Los eventos no recuperan
+movimientos pasados ni cambios completos entre publicaciones (~1 s más latencia).
+No hay cola offline: un corte de red puede perder cambios.

@@ -194,7 +194,7 @@ th,td{border-bottom:1px solid var(--line)}
 <button>Buscar</button>
 </form>
 <label><input type="checkbox" id="auto-history" checked> Actualizar automáticamente (última hora)</label>
-<p>Guardado automático cada 5 s durante el inventario. Son muestras; el contador de lecturas es acumulado.</p>
+<p>Muestras cada 5 s y eventos al cambiar de zona. El contador de lecturas es acumulado.</p>
 <p id="result" role="status"></p>
 <div id="individual-panel" hidden>
 <label for="tag-choice">Objeto registrado</label>
@@ -208,7 +208,7 @@ th,td{border-bottom:1px solid var(--line)}
 <div class="route-controls"><button id="route-prev" type="button" aria-label="Detección anterior">←</button><input id="route-slider" type="range" min="0" max="0" value="0" aria-label="Detección del recorrido"><button id="route-next" type="button" aria-label="Detección siguiente">→</button></div>
 <p id="route-position" role="status"></p><ol id="route" class="route"></ol>
 </div></div>
-<table id="history-table"><thead><tr><th>Fecha</th><th>EPC</th><th>Antena</th><th>RSSI</th><th>Lecturas</th><th>Lectora</th></tr></thead><tbody id="history"></tbody></table>
+<table id="history-table"><thead><tr><th>Fecha</th><th>EPC</th><th>Antena</th><th>RSSI</th><th>Lecturas</th><th>Lectora</th><th>Evento</th></tr></thead><tbody id="history"></tbody></table>
 <p id="paging" hidden><button id="previous">Anterior</button> <button id="next">Siguiente</button></p>
 </section>
 <section id="objects" class="screen" hidden>
@@ -322,16 +322,21 @@ byId('history-mode').onclick = () => {
     syncHistoryMode();
     if (filters) search(0, true);
 };
+function eventLabel(state) {
+    if (!state?.startsWith('ZoneEvent:')) return 'Muestra / lectura';
+    const event = JSON.parse(state.slice(10));
+    return event.kind === 'lost' ? 'Sin zona asignada' : event.kind === 'change' ? `Zona ${event.previous_zone} → ${event.zone}` : `Entrada a zona ${event.zone}`;
+}
 function showRouteStep(index) {
     if (!routeRows.length) return;
     index = Math.max(0, Math.min(routeRows.length - 1, index));
-    const [ts, antenna, reader, session, gap] = routeRows[index];
-    const zone = zones[antenna];
+    const [ts, antenna, reader, session, gap, recordedZone, label] = routeRows[index];
+    const zone = recordedZone === undefined ? zones[antenna] : recordedZone;
     byId('route-slider').value = index;
-    byId('route-marker').hidden = false;
+    byId('route-marker').hidden = !zone;
     byId('route-marker').style.left = [0, 12.065, 40.615, 78.55][zone] + '%';
     byId('route-marker').textContent = 'Zona ' + zone;
-    byId('route-position').textContent = `${index + 1} / ${routeRows.length} · ${formatTime(ts)} · Antena ${antenna} · ${reader}${gap ? ' · Inicio de tramo' : ''}`;
+    byId('route-position').textContent = `${index + 1} / ${routeRows.length} · ${formatTime(ts)} · Antena ${antenna} · ${reader}${label ? ' · ' + label : gap ? ' · Inicio de tramo' : ''}`;
     byId('route-prev').disabled = index === 0;
     byId('route-next').disabled = index === routeRows.length - 1;
     for (const [i, button] of [...byId('route').querySelectorAll('button')].entries()) {
@@ -367,28 +372,30 @@ async function search(target, resetRoute = false) {
         const data = await get('/api/history?' + params);
         if (number !== requestNumber) return;
         page = target;
-        render('history', data.rows.map(([ts, epc, antenna, rssi, reads, reader], i) => [formatTime(ts), data.asset_names?.[i] ? data.asset_names[i] + ' · ' + epc : epc, antenna, rssi, reads, reader]));
+        render('history', data.rows.map(([ts, epc, antenna, rssi, reads, reader], i) => [formatTime(ts), data.asset_names?.[i] ? data.asset_names[i] + ' · ' + epc : epc, antenna, rssi, reads, reader, eventLabel(data.states?.[i])]));
         byId('result').textContent = data.rows.length ? (individualMode ? (selectedEpc ? 'Etiqueta ' + selectedEpc : 'Selecciona un objeto registrado') : 'Página ' + (page + 1)) : 'Sin lecturas en ese intervalo';
         historyHasPaging = data.more || page > 0;
         syncHistoryMode();
         byId('previous').disabled = page === 0;
         byId('next').disabled = !data.more;
         if (resetRoute && individualMode && selectedEpc) {
-            routeRows = data.route;
+            const recorded = (data.zone_events || []).length > 0;
+            routeRows = recorded ? data.zone_events.map(event => [event.time, event.antenna, event.reader, event.session, event.kind !== 'change', event.zone,
+                (event.baseline ? 'Último estado anterior al intervalo · ' : '') + (event.kind === 'lost' ? 'Sin zona asignada' : event.kind === 'change' ? `Zona ${event.previous_zone} → ${event.zone}` : `Entrada a zona ${event.zone}`)]) : data.route;
             byId('trajectory').hidden = false;
             byId('route-map').hidden = !routeRows.length;
             document.querySelector('.route-controls').hidden = !routeRows.length;
             byId('route-position').textContent = '';
             byId('route-slider').max = Math.max(0, routeRows.length - 1);
-            byId('route-info').textContent = data.route.length ?
-                'Antena con mayor RSSI en intervalos de 3 s. El histórico automático contiene muestras cada 5 s; los saltos entre muestras no prueban una ausencia física.'
+            byId('route-info').textContent = recorded ? 'Zonas asignadas por el servidor local: entradas, cambios y pérdida de zona. Se guardan al recibir el cambio, sin esperar 5 s. Un estado anterior es una referencia, no confirma presencia actual.' + (data.zone_events_truncated ? 'Hay más eventos: reduce el intervalo.' : '') : data.route.length ?
+                'Histórico anterior sin eventos de zona: estimación por antena con mayor RSSI en intervalos de 3 s. El histórico automático contiene muestras cada 5 s; los saltos entre muestras no prueban una ausencia física.'
                 + (data.route_truncated ? ' Se muestran los primeros 500 cambios.' : '') :
                 'Sin lecturas suficientes para estimar zonas.';
-            byId('route').replaceChildren(...data.route.map(([ts, antenna, reader, session, gap], index) => {
+            byId('route').replaceChildren(...routeRows.map(([ts, antenna, reader, session, gap, recordedZone, label], index) => {
                 const item = document.createElement('li');
                 const button = document.createElement('button'); button.type = 'button'; button.className = 'route-step';
                 button.onclick = () => showRouteStep(index);
-                button.textContent = (gap ? 'Inicio de tramo · ' : '') + 'Zona ' + zones[antenna];
+                button.textContent = label || (gap ? 'Inicio de tramo · ' : '') + 'Zona ' + zones[antenna];
                 const caption = document.createElement('small');
                 caption.textContent = formatTime(ts) + ' · Antena ' + antenna + ' · ' + reader;
                 item.title = 'Sesión ' + session;

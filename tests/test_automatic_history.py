@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'remote'))
-from automatic_history import samples, persist_live
+from automatic_history import samples, persist_live, zone_events
 import app as server
 
 
@@ -55,6 +55,59 @@ class AutomaticHistoryTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             persist_live(conn, snapshot(), samples(snapshot()))
         self.assertEqual(conn.execute.call_count, 2)
+
+    def test_zone_changes_are_saved_inside_sample_interval(self):
+        state = snapshot()
+        state['tags'][0]['zoneInfo'] = dict(zone=1, ant=1, rssi=-48)
+        first_events, checkpoint = zone_events(state, samples(state), None)
+        self.assertEqual(len(first_events), 1)
+        self.assertIn('"kind":"enter"', first_events[0][5])
+        previous = dict(state, _zone_states=checkpoint)
+        state = snapshot()
+        state['status']['serverTimeMs'] += 1000
+        state['tags'][0]['zoneInfo'] = dict(zone=3, ant=1, rssi=-48)
+        now = datetime.now(timezone.utc)
+        previous['_history_saved_at'] = now.isoformat()
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = (now, previous)
+        persist_live(conn, state, samples(state))
+        saved = conn.cursor.return_value.__enter__.return_value.executemany.call_args.args[1]
+        self.assertEqual(len(saved), 1)
+        self.assertIn('"previous_zone":1,"zone":3', saved[0][5])
+        self.assertEqual(saved[0][6], 1)  # Stored zone need not match static antenna map.
+
+    def test_no_repeat_loss_reentry_and_restart_checkpoint(self):
+        state = snapshot()
+        state['tags'][0]['zoneInfo'] = dict(zone=2, ant=2, rssi=-48)
+        _, checkpoint = zone_events(state, samples(state), None)
+        previous = dict(state, _zone_states=checkpoint)
+        self.assertEqual(zone_events(state, samples(state), previous)[0], [])
+        state['tags'][0]['zoneInfo'] = None
+        events, lost = zone_events(state, samples(state), previous)
+        self.assertIn('"kind":"lost"', events[0][5])
+        self.assertEqual(lost, {})
+        self.assertEqual(zone_events(state, samples(state), dict(_zone_states=lost))[0], [])
+        state['tags'][0]['zoneInfo'] = dict(zone=2, ant=2, rssi=-48)
+        self.assertIn('"kind":"enter"', zone_events(state, samples(state), dict(_zone_states=lost))[0][0][5])
+
+    def test_stopping_inventory_records_loss_without_inventing_movement(self):
+        state = snapshot()
+        state['tags'][0]['zoneInfo'] = dict(zone=1, ant=1, rssi=-48)
+        _, checkpoint = zone_events(state, samples(state), None)
+        state['status']['reading'] = False
+        events, current = zone_events(state, samples(state), dict(_zone_states=checkpoint))
+        self.assertIn('"kind":"lost"', events[0][5])
+        self.assertEqual(current, {})
+
+    def test_retried_or_older_publication_cannot_reverse_route(self):
+        state = snapshot()
+        for offset in (0, 1000):
+            previous = dict(status=dict(serverTimeMs=state['status']['serverTimeMs'] + offset))
+            conn = MagicMock()
+            conn.execute.return_value.fetchone.return_value = (datetime.now(timezone.utc), previous)
+            persist_live(conn, state, samples(state))
+            self.assertEqual(conn.execute.call_count, 2)
+            conn.cursor.assert_not_called()
 
     def test_endpoint_requires_token_and_rejects_invalid_samples(self):
         with patch.dict(os.environ, RFID_PUBLISH_TOKEN='test'), patch.object(server, 'database') as db:
