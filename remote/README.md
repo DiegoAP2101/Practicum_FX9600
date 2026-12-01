@@ -158,9 +158,10 @@ incluyendo activos dados de baja. El parámetro `q` de `/api/history` aplica est
 filtro; `epc` sigue permitiendo restringir una etiqueta exacta.
 
 El switch Lecturas / Recorrido individual conserva el intervalo consultado.
-La vista individual ofrece hasta 200 EPC encontrados en todo el intervalo
-(independientemente de la página de lecturas); acotar la búsqueda si se supera
-ese límite. Al seleccionar una etiqueta se puede avanzar por sus detecciones
+La vista individual muestra los objetos activos con EPC configurado en el catálogo,
+aunque no tengan lecturas en el intervalo. La búsqueda filtra por nombre o EPC
+actual del objeto; las fechas filtran sus detecciones, no la lista del catálogo.
+Al seleccionar una etiqueta se puede avanzar por sus detecciones
 con el deslizador, las flechas o la lista de eventos. El plano representa zonas
 estimadas, sin interpolar posiciones físicas ni conectar tramos sin detecciones.
 La animación del switch respeta la preferencia de movimiento reducido.

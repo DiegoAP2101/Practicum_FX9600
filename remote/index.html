@@ -197,9 +197,9 @@ th,td{border-bottom:1px solid var(--line)}
 <p>Guardado automático cada 5 s durante el inventario. Son muestras; el contador de lecturas es acumulado.</p>
 <p id="result" role="status"></p>
 <div id="individual-panel" hidden>
-<label for="tag-choice">Etiqueta del intervalo</label>
-<select id="tag-choice"><option value="">Selecciona un tag</option></select>
-<p id="tag-hint">Busca un producto o EPC y selecciona una etiqueta para ver su recorrido.</p>
+<label for="tag-choice">Objeto registrado</label>
+<select id="tag-choice"><option value="">Selecciona un objeto</option></select>
+<p id="tag-hint">Selecciona un objeto del catálogo para consultar su recorrido.</p>
 <div id="trajectory" hidden>
 <h3>Recorrido estimado por zonas</h3><p id="route-info"></p>
 <div id="route-map" class="map" aria-label="Ubicación estimada de la detección seleccionada">
@@ -299,6 +299,17 @@ let individualMode = false;
 let routeRows = [];
 let selectedEpc = '';
 let historyHasPaging = false;
+function renderHistoryObjects() {
+    const query = (filters?.q || '').toLocaleLowerCase();
+    const registered = objects.filter(asset => asset.active && asset.epc);
+    const choices = registered.filter(asset => !query || asset.name.toLocaleLowerCase().includes(query) || asset.epc.toLocaleLowerCase().includes(query))
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    if (!choices.some(asset => asset.epc === selectedEpc)) selectedEpc = choices.length === 1 ? choices[0].epc : '';
+    byId('tag-choice').replaceChildren(new Option('Selecciona un objeto', ''), ...choices.map(asset => new Option(asset.name + ' · ' + asset.epc, asset.epc)));
+    byId('tag-choice').value = selectedEpc;
+    byId('tag-choice').disabled = !choices.length;
+    byId('tag-hint').textContent = !catalogLoaded ? 'Cargando objetos registrados…' : !registered.length ? 'No hay objetos activos con EPC configurado en Objetos.' : !choices.length ? 'No hay objetos registrados que coincidan con la búsqueda.' : 'Objetos configurados en el catálogo, tengan o no lecturas en el intervalo seleccionado.';
+}
 function syncHistoryMode() {
     byId('history-mode').setAttribute('aria-checked', String(individualMode));
     byId('individual-panel').hidden = !individualMode;
@@ -347,20 +358,17 @@ async function search(target, resetRoute = false) {
         byId('trajectory').hidden = true;
     }
     try {
-        const params = new URLSearchParams({...filters, epc: individualMode ? selectedEpc : '', page: target});
+        renderHistoryObjects();
+        if (individualMode && !selectedEpc) {
+            byId('result').textContent = 'Selecciona un objeto registrado para consultar su recorrido.';
+            return;
+        }
+        const params = new URLSearchParams({...filters, q: individualMode ? '' : filters.q, epc: individualMode ? selectedEpc : '', page: target});
         const data = await get('/api/history?' + params);
         if (number !== requestNumber) return;
         page = target;
-        if (!params.get('epc')) {
-            const candidates = data.candidates || [];
-            byId('tag-choice').replaceChildren(new Option('Selecciona un tag', ''), ...candidates.map(tag => new Option((tag.name ? tag.name + ' · ' : '') + tag.epc, tag.epc)));
-            if (!candidates.some(tag => tag.epc === selectedEpc)) selectedEpc = candidates.length === 1 ? candidates[0].epc : '';
-            byId('tag-choice').value = selectedEpc;
-            byId('tag-hint').textContent = data.candidates_truncated ? 'Se muestran 200 etiquetas. Acota el nombre o el intervalo.' : candidates.length ? 'Selecciona una etiqueta para consultar sus detecciones en el plano.' : 'Sin etiquetas para esta búsqueda e intervalo.';
-            if (individualMode && selectedEpc) { search(0, true); return; }
-        }
         render('history', data.rows.map(([ts, epc, antenna, rssi, reads, reader], i) => [formatTime(ts), data.asset_names?.[i] ? data.asset_names[i] + ' · ' + epc : epc, antenna, rssi, reads, reader]));
-        byId('result').textContent = data.rows.length ? (individualMode ? (selectedEpc ? 'Etiqueta ' + selectedEpc : 'Selecciona una etiqueta del intervalo') : 'Página ' + (page + 1)) : 'Sin lecturas en ese intervalo';
+        byId('result').textContent = data.rows.length ? (individualMode ? (selectedEpc ? 'Etiqueta ' + selectedEpc : 'Selecciona un objeto registrado') : 'Página ' + (page + 1)) : 'Sin lecturas en ese intervalo';
         historyHasPaging = data.more || page > 0;
         syncHistoryMode();
         byId('previous').disabled = page === 0;
@@ -396,7 +404,6 @@ async function search(target, resetRoute = false) {
 byId('search').addEventListener('submit', event => {
     event.preventDefault();
     byId('auto-history').checked = false;
-    selectedEpc = '';
     filters = {
         from: new Date(byId('from').value).toISOString(),
         to: new Date(byId('to').value).toISOString(),
@@ -573,6 +580,9 @@ async function loadCatalog() {
     objects = data.assets; catalogLoaded = true;
     catalog = new Map(objects.filter(a => a.active && a.epc).map(a => [a.epc, a.name]));
     renderCatalog(); renderDetected();
+    const previousEpc = selectedEpc;
+    renderHistoryObjects();
+    if (individualMode && filters && previousEpc !== selectedEpc) search(0, true);
 }
 function lockObjects(message = '') {
     adminAuthorization = '';
