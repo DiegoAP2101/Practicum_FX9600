@@ -150,6 +150,14 @@ th,td{border-bottom:1px solid var(--line)}
 #route .route-step{color:#414141;background:#f6f6f7;border:0;text-align:left}#route .route-step[aria-current="step"]{background:#202739;color:white}
 #route{max-height:260px;overflow:auto}#route-position{line-height:1.6;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.history-switch,.history-switch span{animation:none!important;transition:none!important}}
+.overview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.object-filter{position:relative;min-width:220px}.object-filter summary{list-style:none;cursor:pointer;border:1px solid #dedee3;border-radius:9px;padding:10px 14px;color:#333;background:#fff;display:flex;align-items:center;gap:16px;justify-content:space-between}
+.object-filter summary::-webkit-details-marker{display:none}.object-filter summary::after{content:'⌄';color:#888}.object-filter[open] summary::after{content:'⌃'}
+.object-filter summary:focus-visible{outline:2px solid #555;outline-offset:3px}
+.filter-popover{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:340px;max-width:calc(100vw - 48px);padding:14px;box-sizing:border-box;background:#fff;border:1px solid #e6e6e9;border-radius:12px;box-shadow:0 12px 36px #0002}
+#object-filter-search{box-sizing:border-box;width:100%}.filter-actions{display:flex;gap:8px;margin:12px 0}.filter-actions button{font-size:12px;background:#f3f3f5;color:#414141;border:0}
+#object-filter-options{max-height:280px;overflow:auto}.filter-option{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid #f2f2f3;cursor:pointer}.filter-option input{accent-color:#202020;width:16px;height:16px;flex-shrink:0}.filter-option span{min-width:0;overflow-wrap:anywhere}.filter-option small{display:block;color:#888;margin-top:3px;font-size:11px}
+#object-filter-note,#overview-empty{color:#888;font-size:13px;line-height:1.5}
 [hidden]{display:none!important}
 </style>
 <header class="appbar"><button id="menu" type="button" aria-label="Abrir menú" aria-controls="navigation" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span id="page-title">Overview</span><span class="app-label">Laboratorio RFID</span></header>
@@ -170,7 +178,18 @@ th,td{border-bottom:1px solid var(--line)}
 <main>
 <section id="overview" class="screen">
 <h1>Overview</h1>
+<div class="overview-toolbar">
 <p id="status" role="status">Esperando conexión…</p>
+<details id="object-filter" class="object-filter">
+<summary aria-label="Filtrar objetos del mapa"><span id="object-filter-label">Todos los objetos</span></summary>
+<div class="filter-popover">
+<label class="sr-only" for="object-filter-search">Buscar objetos del mapa</label>
+<input id="object-filter-search" type="search" placeholder="Buscar nombre o EPC" autocomplete="off">
+<div class="filter-actions"><button id="filter-all" type="button">Ver todos</button><button id="filter-none" type="button">Deseleccionar todos</button></div>
+<div id="object-filter-options" role="group" aria-label="Objetos visibles en el mapa"></div>
+<p id="object-filter-note" role="status"></p>
+</div></details></div>
+<p id="overview-empty" role="status" hidden></p>
 <div id="floor" class="layout" hidden>
 <div class="plan-wrap">
 <div class="map" id="lab-map" aria-label="Plano superior del laboratorio">
@@ -438,6 +457,58 @@ let objects = [];
 let editingVersion = null;
 let catalogLoaded = false;
 let latestGroups = [[], [], [], []];
+const objectFilterStorageKey = 'rfid-overview-objects-v1';
+let visibleObjectIds = null; // null means all objects, including future registrations.
+try {
+    const saved = JSON.parse(localStorage.getItem(objectFilterStorageKey));
+    if (Array.isArray(saved) && saved.every(id => typeof id === 'string')) visibleObjectIds = new Set(saved);
+} catch { /* Storage may be unavailable; default to all. */ }
+const objectKey = asset => String(asset.id ?? asset.epc);
+function filterObjects() { return objects.filter(asset => asset.active && asset.epc).sort((a,b) => a.name.localeCompare(b.name, 'es')); }
+function updateFilterLabel() {
+    const choices = filterObjects();
+    const count = choices.filter(asset => visibleObjectIds === null || visibleObjectIds.has(objectKey(asset))).length;
+    byId('object-filter-label').textContent = visibleObjectIds === null ? 'Todos los objetos' : count + (count === 1 ? ' objeto seleccionado' : ' objetos seleccionados');
+}
+function applyObjectFilter() {
+    try { localStorage.setItem(objectFilterStorageKey, JSON.stringify(visibleObjectIds === null ? null : [...visibleObjectIds])); } catch { /* Selection still works in memory. */ }
+    updateFilterLabel(); renderDetected();
+}
+let filterCatalogSignature = '';
+function renderObjectFilter() {
+    const choices = filterObjects();
+    const signature = JSON.stringify(choices.map(a => [objectKey(a), a.name, a.epc]));
+    if (signature !== filterCatalogSignature) {
+        filterCatalogSignature = signature;
+        byId('object-filter-options').replaceChildren(...choices.map(asset => {
+            const label = document.createElement('label'); label.className = 'filter-option';
+            label.dataset.search = (asset.name + ' ' + asset.epc).toLocaleLowerCase();
+            const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.value = objectKey(asset);
+            checkbox.onchange = () => {
+                if (visibleObjectIds === null) visibleObjectIds = new Set(filterObjects().map(objectKey));
+                if (checkbox.checked) visibleObjectIds.add(checkbox.value); else visibleObjectIds.delete(checkbox.value);
+                applyObjectFilter();
+            };
+            const text = document.createElement('span'); text.textContent = asset.name;
+            const epc = document.createElement('small'); epc.textContent = asset.epc;
+            text.append(epc); label.append(checkbox, text); return label;
+        }));
+    }
+    for (const checkbox of byId('object-filter-options').querySelectorAll('input')) checkbox.checked = visibleObjectIds === null || visibleObjectIds.has(checkbox.value);
+    updateFilterLabel(); searchFilterObjects();
+}
+function searchFilterObjects() {
+    const query = byId('object-filter-search').value.trim().toLocaleLowerCase();
+    let matches = 0;
+    for (const label of byId('object-filter-options').children) { label.hidden = !label.dataset.search.includes(query); if (!label.hidden) matches++; }
+    byId('object-filter-note').textContent = !catalogLoaded ? 'Cargando objetos…' : !filterObjects().length ? 'No hay objetos con EPC configurado.' : !matches ? 'No hay coincidencias.' : 'Selecciona los objetos que quieres mostrar en el mapa.';
+}
+byId('object-filter-search').oninput = searchFilterObjects;
+byId('filter-all').onclick = () => { visibleObjectIds = null; renderObjectFilter(); applyObjectFilter(); };
+byId('filter-none').onclick = () => { visibleObjectIds = new Set(); renderObjectFilter(); applyObjectFilter(); };
+document.addEventListener('click', event => { if (!byId('object-filter').contains(event.target)) byId('object-filter').open = false; });
+byId('object-filter').addEventListener('keydown', event => { if (event.key === 'Escape') { byId('object-filter').open = false; byId('object-filter').querySelector('summary').focus(); } });
+renderObjectFilter();
 
 function showView(view) {
     for (const screen of document.querySelectorAll('.screen')) screen.hidden = screen.id !== view;
@@ -495,9 +566,10 @@ for (const link of document.querySelectorAll('[data-view]')) link.onclick = () =
 const mapMarkers = new Map();
 function renderDetected() {
     const visible = new Set();
+    const allowedEpcs = new Set(filterObjects().filter(asset => visibleObjectIds === null || visibleObjectIds.has(objectKey(asset))).map(asset => asset.epc));
     const bounds = [[0, 0], [0, 24.13], [24.13, 32.97], [57.10, 42.90]];
     for (const zone of [1, 2, 3]) {
-        const group = latestGroups[zone].filter(({tag}) => catalog.has(tag.epc))
+        const group = latestGroups[zone].filter(({tag}) => catalog.has(tag.epc) && allowedEpcs.has(tag.epc))
             .sort((a, b) => a.tag.epc.localeCompare(b.tag.epc));
         const columns = Math.ceil(Math.sqrt(group.length || 1));
         const rows = Math.ceil(group.length / columns) || 1;
@@ -527,6 +599,8 @@ function renderDetected() {
             marker.style.top = (15 + 65 * (Math.floor(index / columns) + .5) / rows) + '%';
         });
     }
+    byId('overview-empty').hidden = byId('floor').hidden || !catalogLoaded || visible.size > 0;
+    byId('overview-empty').textContent = allowedEpcs.size ? 'Los objetos seleccionados no tienen una zona asignada en este momento.' : 'Selecciona uno o más objetos para mostrarlos en el mapa.';
     for (const [epc, marker] of mapMarkers) {
         if (!visible.has(epc)) { marker.remove(); mapMarkers.delete(epc); }
     }
@@ -586,7 +660,7 @@ async function loadCatalog() {
     const data = await get('/api/assets');
     objects = data.assets; catalogLoaded = true;
     catalog = new Map(objects.filter(a => a.active && a.epc).map(a => [a.epc, a.name]));
-    renderCatalog(); renderDetected();
+    renderCatalog(); renderObjectFilter(); renderDetected();
     const previousEpc = selectedEpc;
     renderHistoryObjects();
     if (individualMode && filters && previousEpc !== selectedEpc) search(0, true);

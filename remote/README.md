@@ -193,3 +193,16 @@ estos registros de las lecturas. Sin eventos disponibles se mantiene la estimaci
 anterior por RSSI, identificada como histórico anterior. Los eventos no recuperan
 movimientos pasados ni cambios completos entre publicaciones (~1 s más latencia).
 No hay cola offline: un corte de red puede perder cambios.
+
+## Filtro de objetos en Overview
+
+El desplegable permite mostrar todos los objetos activos con EPC o seleccionar
+varios mediante casillas. Incluye búsqueda por nombre/EPC, Ver todos y
+Deseleccionar todos. Filtra únicamente los indicadores del mapa: no altera la
+adquisición, el almacenamiento ni el histórico. Los objetos sin zona siguen
+disponibles para seleccionar, pero solo se dibujan cuando reciben una zona.
+
+La selección se conserva en localStorage por navegador y por ID de objeto.
+Ver todos incluye automáticamente los objetos que se registren posteriormente.
+Una selección personalizada incluye únicamente los objetos elegidos. El menú
+se puede cerrar con Escape y admite teclado y pantallas pequeñas.
